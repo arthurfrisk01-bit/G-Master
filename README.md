@@ -1,6 +1,6 @@
 <div align="center">
 
-# G-Master
+<img src="docs/images/logo.png" width="520" alt="G-Master" />
 
 **把水冷屏、机箱屏、副屏从厂商软件里接出来。**
 
@@ -25,6 +25,11 @@
 - **无硬件也能跑**：`--mock` 走完整链路，不需要插设备。
 
 真机验证过两款设备（DeepCool SPARTACUS、ASSASSIN V VISION），真机推流约 13.6 fps（目标 24 fps），拖拽布局编辑器与插件沙箱还没做。进度以 [docs/status.md](docs/status.md) 为准。
+
+<p align="center">
+  <img src="docs/images/desktop-overview.png" width="49%" alt="工作台 · 概览：面板预览与实时指标" />
+  <img src="docs/images/desktop-scenes.png" width="49%" alt="工作台 · 场景库：选中即切换" />
+</p>
 
 ## 下载
 
