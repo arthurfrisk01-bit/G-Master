@@ -1,0 +1,40 @@
+# 示例场景插件：品牌化四宫格面板。
+# 安装到 ~/.local/share/g-master/plugins/acme.station/ 后：
+#   cooler plugin list
+#   cooler studio --scene acme.station --out station.png
+
+id = "acme.station"
+name = "ACME Station"
+version = "1.0.0"
+kind = "scene"
+api_version = 1
+description = "Branded four-tile dashboard for 480x480 panels"
+
+[scene]
+title = "ACME STATION"
+subtitle = "CUSTOM"
+footer = "ACME LABS / G-MASTER"
+accent = "#ff8a5c"
+
+[[tile]]
+label = "CPU LOAD"
+metric = "cpu_percent"
+
+[[tile]]
+label = "CPU TEMP"
+metric = "cpu_temp"
+max = 95
+color = "#ff8a5c"
+
+[[tile]]
+label = "MEMORY"
+metric = "mem_used"
+unit = "GB"
+max = 32
+color = "#7aa2ff"
+
+[[tile]]
+label = "FAN"
+metric = "fan_rpm"
+max = 2400
+color = "#b388ff"

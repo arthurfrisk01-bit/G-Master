@@ -1,0 +1,7 @@
+[package]
+name = "gm-json"
+description = "Tiny dependency-free JSON builder used by the G-Master local API and diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "gm-config"
+description = "G-Master configuration: validated, human-editable TOML subset with atomic saves"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-render = { workspace = true }

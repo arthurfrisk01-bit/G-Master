@@ -1,0 +1,10 @@
+[package]
+name = "gm-usb"
+description = "G-Master platform USB enumeration (nusb): lists devices for driver matching; no transport, no device knowledge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+nusb = { workspace = true }

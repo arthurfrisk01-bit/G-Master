@@ -1,0 +1,24 @@
+[package]
+name = "cooler-cli"
+description = "G-Master command-line host: diagnostics, preview, config, plugins and runtime (no device-specific code)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "cooler"
+path = "src/main.rs"
+
+[dependencies]
+gm-core = { path = "../gm-core", features = ["testing"] }
+gm-render = { workspace = true }
+gm-runtime = { workspace = true }
+gm-metrics = { workspace = true }
+gm-config = { workspace = true }
+gm-json = { workspace = true }
+gm-log = { workspace = true }
+gm-web = { workspace = true }
+gm-plugin = { workspace = true }
+gm-host = { workspace = true }
+gm-sidecar = { workspace = true }

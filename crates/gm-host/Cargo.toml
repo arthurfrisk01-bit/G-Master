@@ -1,0 +1,15 @@
+[package]
+name = "gm-host"
+description = "G-Master composition root: config + plugin discovery + catalog + driver registry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-core = { workspace = true, features = ["testing"] }
+gm-render = { workspace = true }
+gm-config = { workspace = true }
+gm-plugin = { workspace = true }
+gm-sidecar = { workspace = true }
+gm-usb = { workspace = true }

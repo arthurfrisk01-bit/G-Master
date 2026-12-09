@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>G-Master Studio</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">G-MASTER</span>
+      <span class="brand-sub">STUDIO</span>
+    </div>
+    <div class="top-status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">连接中…</span>
+      <span id="source-text" class="muted"></span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card preview-column">
+      <div class="panel-frame">
+        <img id="preview" width="480" height="480" alt="480×480 面板预览">
+        <div id="preview-placeholder" class="placeholder">正在渲染首帧…</div>
+      </div>
+
+      <div class="preview-meta">
+        <span id="scene-label" class="pill">dashboard</span>
+        <span id="size-label" class="muted">480×480</span>
+        <span id="fps-label" class="muted">15 fps</span>
+      </div>
+
+      <div class="scenes" id="scenes" aria-label="场景">
+        <span class="muted">场景</span>
+      </div>
+
+      <div class="themes" id="themes" aria-label="主题">
+        <span class="muted">主题</span>
+      </div>
+    </section>
+
+    <section class="metrics-column">
+      <div class="metric-grid">
+        <article class="card metric">
+          <div class="metric-head"><span>CPU LOAD</span></div>
+          <div class="metric-value"><span id="cpu-value">--</span><span class="unit">%</span></div>
+          <canvas id="cpu-spark" width="240" height="44"></canvas>
+        </article>
+
+        <article class="card metric">
+          <div class="metric-head"><span>CPU TEMP</span></div>
+          <div class="metric-value"><span id="temp-value">--</span><span class="unit">°C</span></div>
+          <div class="meter"><span id="temp-meter"></span></div>
+        </article>
+
+        <article class="card metric">
+          <div class="metric-head"><span>MEMORY</span></div>
+          <div class="metric-value"><span id="mem-value">--</span><span class="unit" id="mem-total">/ -- GiB</span></div>
+          <div class="meter"><span id="mem-meter"></span></div>
+        </article>
+
+        <article class="card metric">
+          <div class="metric-head"><span>GPU</span><span id="gpu-temp" class="muted">--</span></div>
+          <div class="metric-value"><span id="gpu-value">--</span><span class="unit">%</span></div>
+          <canvas id="gpu-spark" width="240" height="44"></canvas>
+        </article>
+
+        <article class="card metric">
+          <div class="metric-head"><span>FAN</span></div>
+          <div class="metric-value"><span id="fan-value">--</span><span class="unit">RPM</span></div>
+          <div class="meter"><span id="fan-meter"></span></div>
+        </article>
+
+        <article class="card metric">
+          <div class="metric-head"><span>NETWORK</span></div>
+          <div class="metric-value small"><span id="net-value">--</span></div>
+          <canvas id="net-spark" width="240" height="44"></canvas>
+        </article>
+      </div>
+
+      <div class="card about">
+        <div class="metric-head"><span>运行信息</span></div>
+        <dl class="facts">
+          <div><dt>数据源</dt><dd id="fact-source">--</dd></div>
+          <div><dt>配置</dt><dd id="fact-config">--</dd></div>
+          <div><dt>帧数</dt><dd id="fact-frames">--</dd></div>
+          <div><dt>运行时长</dt><dd id="fact-uptime">--</dd></div>
+        </dl>
+        <p id="warnings" class="warnings hidden"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>G-Master Studio · 本地预览（未打开 USB 设备）</span>
+    <span class="muted">数据仅在本机内存中，控制台只监听本机地址</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>

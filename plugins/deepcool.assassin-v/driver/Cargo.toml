@@ -1,0 +1,23 @@
+[package]
+name = "deepcool-assassin-v"
+description = "G-Master 驱动插件：DeepCool ASSASSIN V VISION（H623 屏），以 sidecar 进程运行"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "deepcool-assassin-v"
+path = "src/main.rs"
+
+[dependencies]
+gm-core = { workspace = true }
+gm-sidecar = { workspace = true }
+nusb = { workspace = true }
+# 面板相对图像是 180° 安装的：进线前要把画面转正，见 src/rotate.rs。
+jpeg-decoder = "0.3"
+jpeg-encoder = "0.7"
+
+[dev-dependencies]
+gm-json = { workspace = true }

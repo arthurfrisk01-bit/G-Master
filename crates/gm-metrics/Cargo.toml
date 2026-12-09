@@ -1,0 +1,13 @@
+[package]
+name = "gm-metrics"
+description = "G-Master system metrics provider: real CPU/GPU/memory/fan/network readings for the render engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-render = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }

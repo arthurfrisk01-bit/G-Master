@@ -1,0 +1,23 @@
+== G-Master runtime ==
+  注册驱动: deepcool.assassin-v
+  模式: 真机（驱动插件）
+  配置: %APPDATA%\g-master\config.toml
+  匹配: deepcool.assassin-v (High) — sidecar 驱动 deepcool.assassin-v（3633:0033）
+  设备 3633:0033/0#<redacted> 已就绪: 480x854 @ max 24 fps（preferred 24）
+  状态: ready
+  帧源: 场景 `pixel`  480x854 @ 24 fps
+  数据: 真实系统指标（Windows: GetSystemTimes / GlobalMemoryStatusEx / GetIfTable2）
+  [1/240] CPU 11% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:27
+  [25/240] CPU 10% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:47:28
+  [49/240] CPU 11% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:30
+  [73/240] CPU 11% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:31
+  [97/240] CPU 10% 53.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:47:32
+  [121/240] CPU 8% 53.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:34
+  [145/240] CPU 8% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:35
+  [169/240] CPU 10% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.3 ↑0.0 Mbps  UP 23:47:37
+  [193/240] CPU 11% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:47:38
+  [217/240] CPU 9% 52.0C  GPU 0%  MEM 15.0/31 GiB  NET ↓0.0 ↑0.1 Mbps  UP 23:47:40
+  推流 240 帧: 23494 包 / 12028928 字节 / 15082.2 ms  (0.8 MB/s)
+  渲染 240 帧，平均 29.3 KB/帧（JPEG q82）
+  快照: 3633:0033/0#<redacted> adapter=deepcool.assassin-v state=Streaming frames=240 bytes=12028928 err=None
+  已断开（真机屏幕恢复官方画面）

@@ -1,0 +1,15 @@
+[package]
+name = "gm-render"
+description = "G-Master render engine: RGB canvas, bitmap text, widget layout and the first built-in scenes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+font8x8 = "0.3"
+jpeg-encoder = "0.7"
+png = "0.18"
+
+[dev-dependencies]
+gm-core = { path = "../gm-core" }

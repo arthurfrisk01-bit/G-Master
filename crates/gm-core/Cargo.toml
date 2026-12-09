@@ -1,0 +1,15 @@
+[package]
+name = "gm-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "G-Master Runtime Core: device model, capability model, driver contract and device manager state machine (no OS or IO dependencies)"
+
+[features]
+default = []
+# testing 打开 mock 驱动；集成测试与 CLI 测试入口使用。
+testing = []
+
+[dev-dependencies]
+gm-core = { path = ".", features = ["testing"] }

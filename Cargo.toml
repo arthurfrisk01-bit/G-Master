@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/cooler-cli",
+    "crates/gm-core",
+    "crates/gm-render",
+    "crates/gm-runtime",
+    "crates/gm-metrics",
+    "crates/gm-config",
+    "crates/gm-json",
+    "crates/gm-log",
+    "crates/gm-web",
+    "crates/gm-plugin",
+    "crates/gm-host",
+    "crates/gm-sidecar",
+    "crates/gm-usb",
+    "plugins/deepcool.spartacus/driver",
+    "plugins/deepcool.assassin-v/driver",
+]
+
+[workspace.package]
+version = "1.0.0-alpha"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.80"
+
+[workspace.dependencies]
+gm-core = { path = "crates/gm-core" }
+gm-render = { path = "crates/gm-render" }
+gm-runtime = { path = "crates/gm-runtime" }
+gm-metrics = { path = "crates/gm-metrics" }
+gm-config = { path = "crates/gm-config" }
+gm-json = { path = "crates/gm-json" }
+gm-log = { path = "crates/gm-log" }
+gm-web = { path = "crates/gm-web" }
+gm-plugin = { path = "crates/gm-plugin" }
+gm-host = { path = "crates/gm-host" }
+gm-sidecar = { path = "crates/gm-sidecar" }
+gm-usb = { path = "crates/gm-usb" }
+nusb = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"

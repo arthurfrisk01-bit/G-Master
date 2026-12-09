@@ -1,0 +1,18 @@
+[package]
+name = "gm-sidecar"
+description = "Driver plugin sidecars: stdio JSON-RPC protocol and DisplayDriver proxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-core = { workspace = true }
+gm-json = { workspace = true }
+gm-plugin = { workspace = true }
+
+[[bin]]
+name = "gm-sidecar-demo"
+path = "src/bin/demo.rs"
+
+[dev-dependencies]

@@ -1,0 +1,18 @@
+# G-Master configuration
+# 修改后重启 cooler 生效；未知项会被忽略并在启动时提示。
+
+version = 1
+
+[display]
+scene = "dashboard"
+theme = "dark"
+fps = 24
+quality = 82
+size = 480
+
+[metrics]
+poll_seconds = 1.0
+history = 48
+
+[web]
+bind = "127.0.0.1:3088"

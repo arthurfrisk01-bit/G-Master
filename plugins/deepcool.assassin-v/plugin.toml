@@ -1,0 +1,21 @@
+# DeepCool ASSASSIN V VISION（H623 屏）驱动插件。
+#
+# 和第三方插件走同一套契约：宿主只读这份清单、按 vid/pid 认领、启动 executable
+# 并在 stdio 上讲协议 v1。宿主代码里没有这款设备的任何知识。
+#
+# 可执行文件由 scripts/package.sh 构建并放进 bin/（不入库）；
+# 开发时：cargo build -p deepcool-assassin-v，再复制到 bin/（见 README.md）。
+id = "deepcool.assassin-v"
+name = "DeepCool ASSASSIN V VISION"
+version = "1.0.0-alpha"
+kind = "driver"
+api_version = 1
+description = "DeepCool ASSASSIN V VISION 480x854 竖屏（H623 协议，真机验证）"
+
+[driver]
+executable = "bin/deepcool-assassin-v"
+transport = "stdio"
+vid = 0x3633
+pid = 0x0033
+# manifest 能写的最高值；verified 只能来自真机证据，不能由清单自称。
+confidence = "high"

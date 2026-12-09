@@ -1,0 +1,39 @@
+[package]
+name = "gm-desktop"
+description = "G-Master desktop application (Tauri shell around the gm-host engine)"
+version = "1.0.0-alpha"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "g-master"
+path = "src/main.rs"
+
+[features]
+# Release builds must embed the frontend into the executable. Without this
+# feature tauri compiles as a *dev* build (see tauri/build.rs: `dev =
+# !custom-protocol`) and the window navigates to the `devUrl` —
+# http://localhost:1420 — which does not exist on an installed machine, so the
+# user only sees "localhost refused the connection". `scripts/package-desktop.sh`
+# passes this feature and asserts the built exe is not a dev build.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+gm-config = { path = "../../../crates/gm-config" }
+gm-host = { path = "../../../crates/gm-host" }
+gm-metrics = { path = "../../../crates/gm-metrics" }
+gm-plugin = { path = "../../../crates/gm-plugin" }
+gm-render = { path = "../../../crates/gm-render" }
+
+# The desktop app lives outside the workspace on purpose: it needs a WebView
+# toolchain that the library crates must never depend on. `cargo test
+# --workspace` stays fast and platform-clean.
+[workspace]

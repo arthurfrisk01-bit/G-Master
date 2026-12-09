@@ -1,0 +1,17 @@
+# 示例驱动插件：一个用 Python 写的 sidecar。
+#
+# 驱动插件只通过 stdin/stdout 上的 JSON 行协议与宿主通信，因此不要求
+# Rust、不要求编译，也不与宿主共享地址空间。协议见 docs/protocol-sidecar.md。
+id = "acme.sidecar"
+name = "ACME Sidecar Panel"
+version = "1.0.0"
+kind = "driver"
+api_version = 1
+description = "最小 Python sidecar 示例（320x320 JPEG 面板）"
+
+[driver]
+executable = "bin/panel.py"
+transport = "stdio"
+# 示例要能在任何机器上试跑，所以认领所有设备；真实产品应写 vid/pid。
+match_any = true
+confidence = "low"

@@ -1,0 +1,59 @@
+{
+  "ok": true,
+  "id": "deepcool.assassin-v",
+  "executable": "\\\\?\\E:\\Cross\\work\\h623\\plugin-test\\deepcool.assassin-v\\bin\\deepcool-assassin-v.exe",
+  "match": "3633:0033",
+  "confidence": "high",
+  "elapsed_ms": 29.3422,
+  "capabilities": {
+    "schema_version": 1,
+    "width": 480,
+    "height": 854,
+    "formats": [
+      "jpeg"
+    ],
+    "orientation": [
+      0
+    ],
+    "preferred_fps": 24,
+    "max_fps": 24,
+    "supports_partial_update": false,
+    "still_image": true,
+    "animation": true,
+    "video": false,
+    "brightness": false,
+    "unverified": false
+  },
+  "frames": [
+    {
+      "bytes": 2048,
+      "packets": 4,
+      "elapsed_us": 2092,
+      "acknowledged": false
+    },
+    {
+      "bytes": 2048,
+      "packets": 4,
+      "elapsed_us": 728,
+      "acknowledged": false
+    },
+    {
+      "bytes": 2048,
+      "packets": 4,
+      "elapsed_us": 591,
+      "acknowledged": false
+    },
+    {
+      "bytes": 2048,
+      "packets": 4,
+      "elapsed_us": 708,
+      "acknowledged": false
+    },
+    {
+      "bytes": 2048,
+      "packets": 4,
+      "elapsed_us": 632,
+      "acknowledged": false
+    }
+  ]
+}

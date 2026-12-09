@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>G-Master</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="titlebar" id="titlebar" data-tauri-drag-region>
+        <div class="brand" data-tauri-drag-region>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20">
+              <path d="M12 2 21 7v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <path d="M8.2 12.4a4 4 0 1 1 7.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="12" cy="13.2" r="1.4" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="brand-name">G-Master</span>
+          <span class="brand-sub">工作台</span>
+        </div>
+        <div class="titlebar-status" id="titlebar-status">
+          <span class="dot"></span><span id="titlebar-status-text">待机</span>
+        </div>
+        <div class="window-controls">
+          <button class="win-btn" id="win-min" title="最小化" aria-label="最小化">
+            <svg viewBox="0 0 10 10" width="10" height="10"><path d="M1 5.5h8" stroke="currentColor" stroke-width="1.1" /></svg>
+          </button>
+          <button class="win-btn" id="win-max" title="最大化" aria-label="最大化">
+            <svg viewBox="0 0 10 10" width="10" height="10"><rect x="1.6" y="1.6" width="6.8" height="6.8" fill="none" stroke="currentColor" stroke-width="1.1" /></svg>
+          </button>
+          <button class="win-btn win-close" id="win-close" title="关闭" aria-label="关闭">
+            <svg viewBox="0 0 10 10" width="10" height="10"><path d="m2 2 6 6M8 2 5 5 2 8" stroke="currentColor" stroke-width="1.1" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="shell">
+        <aside class="sidebar">
+          <nav class="nav" id="nav">
+            <button class="nav-item" data-page="overview">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>
+              <span>概览</span>
+            </button>
+            <button class="nav-item" data-page="scenes">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2.5" /><path d="M8 21h8M12 18v3" /></svg>
+              <span>场景</span>
+            </button>
+            <button class="nav-item" data-page="devices">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
+              <span>设备</span>
+            </button>
+            <button class="nav-item" data-page="settings">
+              <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+              <span>设置</span>
+            </button>
+          </nav>
+
+          <div class="sidebar-runtime" id="sidebar-runtime">
+            <div class="runtime-head">
+              <span class="pulse" id="runtime-pulse"></span>
+              <span id="runtime-label">运行时待机</span>
+            </div>
+            <div class="runtime-meta" id="runtime-meta">—</div>
+            <button class="ghost small" id="runtime-toggle">启动推流</button>
+          </div>
+        </aside>
+
+        <main class="view" id="view"></main>
+      </div>
+    </div>
+    <div class="resize-grip" id="resize-grip" title="拖动调整窗口大小"></div>
+    <div class="toast-root" id="toast-root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

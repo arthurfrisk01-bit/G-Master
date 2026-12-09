@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: docker
+    container:
+      image: rust:1-bookworm
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: checkout
+        run: |
+          # rust:1-bookworm ships git; only the USB/uDev headers are missing.
+          apt-get update -qq && apt-get install -y -qq pkg-config libudev-dev >/dev/null
+          git init -q .
+          # 自托管 runner 与 Forgejo 同机（host 网络），优先走本机，失败再走公网地址
+          git fetch -q --depth=1 "http://127.0.0.1:3000/${{ github.repository }}.git" "${{ github.sha }}" \
+            || git fetch -q --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - name: toolchain
+        run: rustup component add clippy && rustup target add x86_64-pc-windows-gnu
+      - name: test
+        run: cargo test --workspace --locked
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: clippy (windows target)
+        # check-only: no linker / dlltool needed
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings
+      - name: platform guards
+        run: ./scripts/check-platform.sh
+
+  desktop-ui:
+    runs-on: docker
+    container:
+      image: node:22-bookworm
+    steps:
+      - name: checkout
+        run: |
+          git init -q .
+          git fetch -q --depth=1 "http://127.0.0.1:3000/${{ github.repository }}.git" "${{ github.sha }}" \
+            || git fetch -q --depth=1 "${{ github.server_url }}/${{ github.repository }}.git" "${{ github.sha }}"
+          git checkout -q FETCH_HEAD
+      - name: toolchain
+        run: npm install -g pnpm@10.28.2
+      - name: install
+        run: pnpm --dir apps/desktop install --frozen-lockfile
+      - name: typecheck and build
+        run: pnpm --dir apps/desktop build

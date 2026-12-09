@@ -1,0 +1,20 @@
+[package]
+name = "deepcool-spartacus"
+description = "G-Master 驱动插件：DeepCool SPARTACUS（L086 协议），以 sidecar 进程运行"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "deepcool-spartacus"
+path = "src/main.rs"
+
+[dependencies]
+gm-core = { workspace = true }
+gm-sidecar = { workspace = true }
+nusb = { workspace = true }
+
+[dev-dependencies]
+gm-json = { workspace = true }

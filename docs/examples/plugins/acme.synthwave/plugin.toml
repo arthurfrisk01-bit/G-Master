@@ -1,0 +1,28 @@
+# 示例主题插件：复制到
+#   Linux:   ~/.local/share/g-master/plugins/acme.synthwave/
+#   Windows: %APPDATA%\g-master\plugins\acme.synthwave\
+# 然后用 `cooler plugin list` 确认，`cooler studio --theme acme.synthwave` 预览。
+
+id = "acme.synthwave"
+name = "Synthwave"
+version = "1.0.0"
+kind = "theme"
+api_version = 1
+description = "Neon grid palette for 480x480 panels"
+
+[theme]
+background_top = "#0b0221"
+background_bottom = "#1a0b2e"
+panel = "#20123a"
+panel_raised = "#2a1850"
+panel_border = "#3d2a66"
+text = "#f5e9ff"
+text_muted = "#b9a6d9"
+text_faint = "#7c6a9e"
+accent = "#ff2fb3"
+temp = "#ff8a5c"
+memory = "#7aa2ff"
+fan = "#b388ff"
+good = "#6fe39a"
+warn = "#ffc857"
+track = "#2d2145"

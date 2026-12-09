@@ -1,0 +1,70 @@
+== G-Master runtime ==
+  注册驱动: deepcool.assassin-v
+  模式: 真机（驱动插件）
+  配置: %APPDATA%\g-master\config.toml
+  匹配: deepcool.assassin-v (High) — sidecar 驱动 deepcool.assassin-v（3633:0033）
+  设备 3633:0033/0#<redacted> 已就绪: 480x854 @ max 24 fps（preferred 16）
+  状态: ready
+  帧源: 场景 `dashboard`  480x854 @ 16 fps
+  数据: 真实系统指标（Windows: GetSystemTimes / GlobalMemoryStatusEx / GetIfTable2）
+  [1/900] CPU 6% 54.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.1 ↑0.0 Mbps  UP 23:50:07
+  [17/900] CPU 7% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:08
+  [33/900] CPU 8% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:09
+  [49/900] CPU 10% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:10
+  [65/900] CPU 11% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.1 ↑0.0 Mbps  UP 23:50:11
+  [81/900] CPU 7% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:12
+  [97/900] CPU 8% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:13
+  [113/900] CPU 9% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:14
+  [129/900] CPU 10% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓15.3 ↑0.5 Mbps  UP 23:50:15
+  [145/900] CPU 8% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:16
+  [161/900] CPU 7% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:17
+  [177/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:18
+  [193/900] CPU 12% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:19
+  [209/900] CPU 12% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:20
+  [225/900] CPU 13% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.6 ↑48.6 Mbps  UP 23:50:21
+  [241/900] CPU 9% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓2.0 ↑0.5 Mbps  UP 23:50:24
+  [257/900] CPU 9% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓2.7 ↑0.3 Mbps  UP 23:50:25
+  [273/900] CPU 11% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓1.8 ↑0.3 Mbps  UP 23:50:26
+  [289/900] CPU 10% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:27
+  [305/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.1 ↑0.0 Mbps  UP 23:50:28
+  [321/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:29
+  [337/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:30
+  [353/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:31
+  [369/900] CPU 9% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:32
+  [385/900] CPU 9% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:33
+  [401/900] CPU 11% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.1 ↑0.0 Mbps  UP 23:50:34
+  [417/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.3 ↑0.0 Mbps  UP 23:50:36
+  [433/900] CPU 9% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:38
+  [449/900] CPU 9% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:39
+  [465/900] CPU 7% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:40
+  [481/900] CPU 7% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:41
+  [497/900] CPU 7% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:42
+  [513/900] CPU 9% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:43
+  [529/900] CPU 10% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:44
+  [545/900] CPU 11% 51.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:45
+  [561/900] CPU 11% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:46
+  [577/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.1 Mbps  UP 23:50:47
+  [593/900] CPU 9% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.3 ↑0.0 Mbps  UP 23:50:49
+  [609/900] CPU 10% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.6 Mbps  UP 23:50:50
+  [625/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:51
+  [641/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:50:52
+  [657/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.1 ↑0.0 Mbps  UP 23:50:53
+  [673/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:55
+  [689/900] CPU 7% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:56
+  [705/900] CPU 8% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.5 ↑0.0 Mbps  UP 23:50:57
+  [721/900] CPU 11% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓20.3 ↑0.5 Mbps  UP 23:50:58
+  [737/900] CPU 10% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:50:59
+  [753/900] CPU 11% 52.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.5 ↑0.1 Mbps  UP 23:51:00
+  [769/900] CPU 11% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:51:02
+  [785/900] CPU 8% 53.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:51:03
+  [801/900] CPU 12% 53.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓3.0 ↑0.4 Mbps  UP 23:51:04
+  [817/900] CPU 8% 53.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.4 ↑0.0 Mbps  UP 23:51:05
+  [833/900] CPU 11% 53.0C  GPU 0%  MEM 15.1/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:51:06
+  [849/900] CPU 10% 53.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.0 ↑0.0 Mbps  UP 23:51:07
+  [865/900] CPU 7% 53.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.2 ↑0.0 Mbps  UP 23:51:08
+  [881/900] CPU 9% 52.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.2 ↑0.0 Mbps  UP 23:51:10
+  [897/900] CPU 12% 52.0C  GPU 0%  MEM 15.2/31 GiB  NET ↓0.1 ↑0.1 Mbps  UP 23:51:11
+  推流 900 帧: 89470 包 / 45808640 字节 / 64239.8 ms  (0.7 MB/s)
+  渲染 900 帧，平均 29.2 KB/帧（JPEG q82）
+  快照: 3633:0033/0#<redacted> adapter=deepcool.assassin-v state=Streaming frames=900 bytes=45808640 err=None
+  已断开（真机屏幕恢复官方画面）

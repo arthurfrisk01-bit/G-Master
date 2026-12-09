@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "dir": "E:\\Cross\\work\\h623\\fault",
+  "dirs": [
+    "E:\\Cross\\work\\h623\\fault"
+  ],
+  "plugins": [],
+  "errors": [
+    "E:\\Cross\\work\\h623\\fault\\deepcool.assassin-v\\plugin.toml: 第 16 行: executable 必须是插件目录内的相对路径（不允许绝对路径或 ..）"
+  ]
+}

@@ -1,0 +1,41 @@
+target/
+*.pdb
+
+# 抓包原始数据：体积大，可本地重新生成，不入库
+tools/usbpcap/*.pcap
+tools/usbpcap/*.jsonl
+tools/usbpcap/*.bin
+tools/usbpcap/frames/
+tools/usbpcap/hubs.log
+
+# 从官方应用提取的专有二进制：不入库，用 tools/asar-extract.mjs 自行提取
+tools/vendor/L086/
+tools/usbpcap/*.log
+tools/usbpcap/*.exe
+tools/usbpcap/*.out
+tools/usbpcap/*.txt
+
+# 注入式抓包的原始输出（含本机路径），只保留脚本
+tools/capture/*.jsonl
+tools/capture/*.log
+tools/capture/*.err
+tools/capture/*.txt
+
+# 官方应用提取物与第三方依赖：用 tools/asar-extract.mjs / npm 自行获取
+tools/vendor/
+
+# 构建沙箱内不可写的 CARGO_HOME（依赖缓存，不入库）
+.cargo-home/
+
+# 发布打包产物
+dist/
+
+# 插件构建产物（由 package.sh / install.sh 或开发者本地复制生成）
+plugins/*/bin/
+
+# 桌面端（apps/desktop）：本地工具链、前端依赖与构建产物
+.tools/
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/

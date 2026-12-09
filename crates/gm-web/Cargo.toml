@@ -1,0 +1,13 @@
+[package]
+name = "gm-web"
+description = "G-Master local Studio console: JSON API, live preview and a browser UI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-config = { workspace = true }
+gm-json = { workspace = true }
+gm-metrics = { workspace = true }
+gm-render = { workspace = true }

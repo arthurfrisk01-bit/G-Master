@@ -1,0 +1,15 @@
+# 驱动插件清单。字段与校验规则见 docs/protocol-sidecar.md。
+id = "{{PLUGIN_ID}}"
+name = "{{PLUGIN_NAME}}"
+version = "{{VERSION}}"
+kind = "driver"
+api_version = 1
+description = "{{DESCRIPTION}}"
+
+[driver]
+# 插件目录内的相对路径；不允许绝对路径或 ..。
+executable = "{{EXECUTABLE}}"
+transport = "stdio"
+{{MATCHER}}
+# low 不参与 `cooler runtime` 自动挑选；有真机证据后再提高。
+confidence = "{{CONFIDENCE}}"

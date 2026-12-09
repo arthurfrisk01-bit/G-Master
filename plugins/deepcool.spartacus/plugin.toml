@@ -1,0 +1,22 @@
+# DeepCool SPARTACUS（L086 协议）驱动插件。
+#
+# 随发行包附带，但与第三方插件走同一套契约：宿主只读这份清单、按 vid/pid 认领、
+# 启动 executable 并在 stdio 上讲协议 v1。宿主代码里没有这款设备的任何知识。
+#
+# 可执行文件由 scripts/package.sh / install.sh 构建并放进 bin/（不入库）；
+# 开发时：cargo build -p deepcool-spartacus，再复制到 bin/（见 README.md）。
+# Windows 发行包里的清单由 package.sh 改写为 bin/deepcool-spartacus.exe。
+id = "deepcool.spartacus"
+name = "DeepCool SPARTACUS"
+version = "1.0.0-alpha"
+kind = "driver"
+api_version = 1
+description = "DeepCool SPARTACUS 480x480 屏（L086 协议，真机抓包验证）"
+
+[driver]
+executable = "bin/deepcool-spartacus"
+transport = "stdio"
+vid = 0x3633
+pid = 0x0027
+# manifest 能写的最高值；verified 只能来自真机证据，不能由清单自称。
+confidence = "high"

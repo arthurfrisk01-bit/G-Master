@@ -1,0 +1,10 @@
+[package]
+name = "gm-plugin"
+description = "G-Master plugin manifests: discovery and declarative theme packs (no code loading yet)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gm-render = { workspace = true }
