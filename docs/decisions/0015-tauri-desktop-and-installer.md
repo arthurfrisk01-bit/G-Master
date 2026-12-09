@@ -58,7 +58,8 @@ Tauri 官方的 `--bundles nsis` 在 Linux 上会去 GitHub 下载 `nsis_tauri_u
 ### 3. Win32 工作台退役
 
 `cooler gui` 的 Win32 实现（`crates/cooler-cli/src/gui/`）在 Tauri 版功能对齐后删除，
-避免两个 GUI 两套维护。CLI 保留 `cooler runtime`、`preview`、`plugin` 等无界面命令。
+避免两个 GUI 两套维护。**已于 1.0.0-alpha 执行**：模块、`cooler gui` 子命令与对应的评审截图
+（`docs/images/workbench-*.png`）一并移除。CLI 保留 `cooler runtime`、`preview`、`plugin` 等无界面命令。
 
 ## 后果
 

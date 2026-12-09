@@ -83,7 +83,6 @@ M0 达标不等于 Phase 0 达标。
 | 风扇转速 | 🟡 有 hwmon 风扇才可用；容器 / 笔记本常缺 |
 | Web 控制台（浏览器） | ✅ 实时预览 + 指标 + 场景/主题切换 |
 | 桌面工作台 | 🟡 Tauri 四页（概览 / 场景 / 设备 / 设置），安装包已真机装通；卡顿与控制台弹窗本版已修，待复验 |
-| 旧 Win32 工作台 `cooler gui` | 🟡 保留一版（功能对齐后删除），见 ADR 0015 |
 | 真机推流吞吐 | 🟡 ~13.6 fps（480 帧 / 35.3 s），目标 24 fps；瓶颈在渲染+编码 |
 | 插件：主题包 / 场景包 / 驱动 sidecar | ✅ 全链路；安装、签名、沙箱未做 |
 | 组合根 `gm-host` | ✅ 插件 / Catalog / 配置 / 驱动装配集中一处，CLI 只做展示 |
@@ -132,15 +131,9 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
    仓库级 runner 由 systemd 托管（`forgejo-runner.service`）。main 已设分支保护。
 3. **站点** —— 描述、标签、V1 里程碑、issue/PR 模板；release 都挂产物。
 
-### B. 旧 Win32 工作台（保留一版，待删除）
+### B. 真机推流基线（2026-12-06）
 
-PR #7 合并进 `main`（`c2b886a`）后，本轮把窗口壳从「一个能预览的 Win32 窗口」重做成完整的
-无边框工作台：DWM 圆角/阴影、自绘标题栏与侧栏、概览/场景/设备/设置四页、`gm-render` 实时预览、
-真实指标、USB 枚举与插件认领、`cooler runtime` 子进程启停与 sidecar 日志、登录自启开关。
-窗口用 Win32 + GDI+ 手绘，`crates/` 仍无 GUI 依赖；`--screenshot` 与窗口共用同一条绘制路径，
-所以评审截图就是窗口本身（`docs/images/workbench-*.png`）。
-
-真机回归（2026-12-06）：插件装进用户插件目录后 `cooler list` 以 High 认领；CLI 与工作台各跑通一次
+插件装进用户插件目录后 `cooler list` 以 High 认领；CLI 与桌面端各跑通一次
 「启动 → 推流 → 停止」。持续 480 帧 / 35.3 s ≈ **13.6 fps**（配置 24 fps 未达标）；mock 渲染+编码
 62 ms/帧，sidecar 往返再加约 11 ms，瓶颈在 `gm-render` 的逐像素渲染，不在管道。推流结束后屏幕恢复官方画面。
 
@@ -165,7 +158,6 @@ PR #7 合并进 `main`（`c2b886a`）后，本轮把窗口壳从「一个能预�
 | Tauri 同步命令在主线程执行，预览渲染 + PNG 编码 + base64 每秒一次全压在主线程 | 所有重命令改 `async` + `spawn_blocking`；预览降到 1 fps，窗口隐藏时暂停轮询 |
 | 标题栏 `backdrop-filter: blur(20px)` 与整窗重绘叠加 | 换成纯色背景 |
 
-- 旧 Win32 工作台暂留一版，Tauri 版验收后删除（ADR 0015）。
 
 还差：**本版真机复验**（安装 → 操作顺滑 → 无弹窗 → 截图）、**吞吐优化**（13.6 → 24 fps，见 §6/§7）。
 
@@ -209,8 +201,7 @@ PR #7 合并进 `main`（`c2b886a`）后，本轮把窗口壳从「一个能预�
    写 release notes，站点 release 挂安装包 + 绿色版 + sha256，README 面向公众更新。
 4. **SOP v1.0 落地自检**（P1）——用 `plugins/deepcool.spartacus` 走一遍
    `scripts/check-plugin.sh`，把输出补进 `evidence/`，确认 SOP 里的命令都可执行。
-5. **补 minor 债**（P1）——`not_ready` 映射（#9）、`plugin.toml` 版本同步、CLI 拆模块（#6）、
-   删除旧 Win32 工作台（Tauri 验收后）。
+5. **补 minor 债**（P1）——`not_ready` 映射（#9）、`plugin.toml` 版本同步、CLI 拆模块（#6）。
 
 ## 8. 站点与协作约定
 
@@ -225,7 +216,7 @@ PR #7 合并进 `main`（`c2b886a`）后，本轮把窗口壳从「一个能预�
 
 | 日期 | 变化 |
 |---|---|
-| 2026-12-09 | **首次公开发布 `v1.0.0-alpha`**。公开前完成：仓库整理（`NOTICE` / `CONTRIBUTING`（DCO，无 CLA）/ `SECURITY` / `TRADEMARK`）、`cooler web` 的 Host/Origin 守卫、桌面端 CSP 白名单、证据日志与文档脱敏；许可证定为 `GPL-3.0-or-later` + GPLv3 §7(b) 署名条款，文档 CC BY 4.0，驱动骨架 MIT-0。历史重写为单条提交，本版即首个公开提交 |
+| 2026-12-09 | **首次公开发布 `v1.0.0-alpha`**。公开前完成：仓库整理（`NOTICE` / `CONTRIBUTING`（DCO，无 CLA）/ `SECURITY` / `TRADEMARK`）、`cooler web` 的 Host/Origin 守卫、桌面端 CSP 白名单、证据日志与文档脱敏；许可证定为 `GPL-3.0-or-later` + GPLv3 §7(b) 署名条款，文档 CC BY 4.0，驱动骨架 MIT-0。历史重写为单条提交，本版即首个公开提交。同批删掉旧 Win32 工作台（`cooler gui`，约 4.9k 行）与取证期的一次性脚本、未引用素材 |
 
 ### 2026-12-09 之前（开发期，未公开）
 

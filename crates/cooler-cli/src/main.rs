@@ -16,10 +16,6 @@
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-/// 原生窗口：Win32 + GDI+，只在 Windows 上有实现（非 Windows 的提示见 `cmd_gui`）。
-#[cfg(target_os = "windows")]
-mod gui;
-
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_default();
@@ -32,7 +28,6 @@ fn main() -> ExitCode {
              用插件自己的可执行文件运行（见 plugins/<id>/README.md）"
         )),
         "studio" => cmd_studio(&rest),
-        "gui" => cmd_gui(&rest),
         "metrics" => cmd_metrics(&rest),
         "config" => cmd_config(&rest),
         "doctor" => cmd_doctor(&rest),
@@ -1657,129 +1652,6 @@ fn cmd_metrics(rest: &[String]) -> Result<(), String> {
 ///
 /// 这是 M4 "Display Studio" 的第一个入口：运行时链路里的解码/分包早已验证，
 /// 这里补上它前面缺的一段——Widget 树 → 像素 → JPEG/PNG。
-/// 原生窗口：在 Win32 窗口里实时预览面板帧（不走浏览器、不嵌 WebView）。
-///
-/// 帧率和设备一致地由 `gm-render` 渲染，指标来自真实系统采集。
-#[allow(unused_variables)]
-fn cmd_gui(rest: &[String]) -> Result<(), String> {
-    const USAGE: &str = "用法: cooler gui [--scene <id>] [--width <px> --height <px>] \
-[--page overview|scenes|devices|settings] [--screenshot <路径>] [--demo] [--hover x,y]";
-    let mut scene: Option<String> = None;
-    let mut width: Option<u32> = None;
-    let mut height: Option<u32> = None;
-    let mut page: Option<String> = None;
-    let mut screenshot: Option<std::path::PathBuf> = None;
-    let mut demo = false;
-    let mut hover: Option<(f32, f32)> = None;
-    let mut i = 0;
-    while i < rest.len() {
-        let value = || {
-            rest.get(i + 1)
-                .cloned()
-                .ok_or_else(|| format!("`{}` 需要一个值，{USAGE}", rest[i]))
-        };
-        let mut step = 1;
-        match rest[i].as_str() {
-            "--scene" => {
-                scene = Some(value()?);
-                step = 2;
-            }
-            "--width" => {
-                width = Some(parse_px(&value()?)?);
-                step = 2;
-            }
-            "--height" => {
-                height = Some(parse_px(&value()?)?);
-                step = 2;
-            }
-            "--page" => {
-                page = Some(value()?);
-                step = 2;
-            }
-            "--screenshot" => {
-                screenshot = Some(std::path::PathBuf::from(value()?));
-                step = 2;
-            }
-            "--demo" => demo = true,
-            "--hover" => {
-                let raw = value()?;
-                let (x, y) = raw
-                    .split_once(',')
-                    .ok_or_else(|| format!("--hover 需要 `x,y`，{USAGE}"))?;
-                let x: f32 = x.trim().parse().map_err(|_| "hover x 无效".to_string())?;
-                let y: f32 = y.trim().parse().map_err(|_| "hover y 无效".to_string())?;
-                hover = Some((x, y));
-                step = 2;
-            }
-            other => return Err(format!("未知参数 `{other}`，{USAGE}")),
-        }
-        i += step;
-    }
-    if page.as_deref().is_some_and(|id| !gui_page_known(id)) {
-        return Err(format!(
-            "未知页面 `{}`，可选 overview / scenes / devices / settings",
-            page.unwrap_or_default()
-        ));
-    }
-
-    let host = load_host_lenient(rest);
-    host.report_plugin_errors();
-    let config = host.config().clone();
-    // 尺寸属于设备，不属于平台：没给就用配置里的 display.canvas()。
-    let (w, h) = match (width, height) {
-        (Some(w), Some(h)) => (w, h),
-        (None, None) => config.display.canvas(),
-        _ => return Err(format!("--width 与 --height 要一起给，{USAGE}")),
-    };
-    let scene = scene.unwrap_or_else(|| config.display.scene.clone());
-    let registry = host.driver_registry(true, false);
-    let driver_names: Vec<String> = registry.names().into_iter().map(String::from).collect();
-
-    #[cfg(target_os = "windows")]
-    {
-        let init = gui::Init {
-            catalog: host.catalog.clone(),
-            scene,
-            theme: config.display.theme.clone(),
-            panel: (w, h),
-            fps: config.display.fps,
-            quality: config.display.quality,
-            registry,
-            driver_names,
-            config_path: host.loaded.path.clone(),
-            plugin_dir: host.plugin_dir.clone(),
-            page,
-            screenshot,
-            demo,
-            hover,
-        };
-        gui::run(init)
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (scene, registry, driver_names, page, screenshot, demo, hover);
-        Err(
-            "`cooler gui` 只在 Windows 上可用：它是 Win32 + GDI+ 原生窗口，\
-             不依赖浏览器或 WebView；其他平台请用 `cooler web`"
-                .into(),
-        )
-    }
-}
-
-fn gui_page_known(id: &str) -> bool {
-    matches!(
-        id,
-        "overview" | "home" | "scenes" | "studio" | "devices" | "settings"
-    )
-}
-
-fn parse_px(text: &str) -> Result<u32, String> {
-    match text.parse::<u32>() {
-        Ok(v) if (16..=4096).contains(&v) => Ok(v),
-        _ => Err(format!("像素值 `{text}` 无效，应在 16..=4096 之间")),
-    }
-}
-
 fn cmd_studio(rest: &[String]) -> Result<(), String> {
     use gm_render::Size;
 

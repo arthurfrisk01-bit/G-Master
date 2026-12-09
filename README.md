@@ -65,8 +65,7 @@ pnpm --dir apps/desktop build          # tsc + vite，产物在 apps/desktop/dis
 ```
 
 Windows 安装包由 `scripts/package-desktop.sh` 在 Linux 上交叉构建（NSIS、按用户安装、
-WebView2 兜底）。旧的 `cooler gui`（Win32 + GDI+ 手绘窗口）仍留着一版，Tauri 版验收后再删，
-细节见 [docs/desktop.md](docs/desktop.md)。
+WebView2 兜底），细节见 [docs/desktop.md](docs/desktop.md)。
 
 ## 跑起来
 

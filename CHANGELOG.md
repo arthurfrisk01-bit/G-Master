@@ -26,6 +26,12 @@ All notable changes to G-Master. Versions follow [Semantic Versioning](https://s
 - **Docs**: architecture and invariants, device onboarding SOP with three verification
   levels, sidecar protocol v1, per-device protocol records, 15 ADRs.
 
+### Removed
+
+- The legacy Win32/GDI+ workbench (`cooler gui`). The Tauri app is the only desktop
+  surface now; keeping a second hand-drawn GUI meant two implementations to maintain.
+  The module (about 4.9k lines), the subcommand and its review screenshots are gone.
+
 ### Known limits
 
 - Throughput is ~13.6 fps on real hardware against a 24 fps target; the bottleneck is

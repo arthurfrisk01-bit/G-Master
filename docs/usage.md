@@ -19,7 +19,7 @@ Windows（PowerShell，不需要 bash 脚本）：
 ```powershell
 cargo build --release --locked -p cooler-cli
 .\target\release\cooler.exe doctor    # 自检
-.\target\release\cooler.exe gui       # 原生控制窗口（Win32 + GDI）
+.\target\release\cooler.exe web       # 浏览器控制台（不需要硬件）
 .\target\release\cooler.exe runtime   # 渲染并推流到真机
 ```
 
@@ -48,11 +48,6 @@ cargo run -- metrics                                   # 真实指标 + 传感�
 cargo run -- studio --real --out real.png              # 用本机真实指标渲染
 cargo run -- runtime --mock --real --render --repeat 48  # 真实指标 → 编码 → 入队 → 提交
 cargo run -- runtime --mock --render --repeat 24 --log gm.log  # 推流并写轮转日志
-
-# 旧版桌面工作台（Windows，已被 Tauri 版取代，保留一版）
-cargo run -- gui                                              # 概览页
-cargo run -- gui --page scenes                                # 场景库
-cargo run -- gui --page overview --demo --screenshot workbench.png  # 可复现截图
 
 # 插件
 cargo run -- plugin list --plugin-dir docs/examples/plugins     # 发现插件（含驱动的匹配规则）
@@ -145,38 +140,14 @@ cargo run -- web --port 8080     # 换端口，等价于改配置 [web] bind
 
 ## 桌面工作台
 
-桌面端是 **Tauri 工作台**（`apps/desktop/`），用安装包装好即用，详见
-[desktop.md](desktop.md)。下面保留旧版 `cooler gui` 的说明，直到它被删除。
+桌面端是 **Tauri 工作台**（`apps/desktop/`），用 Windows 安装包装好即用，详见
+[desktop.md](desktop.md)。
 
-旧版 `cooler gui` 打开无边框窗口（Windows）：标题栏、侧栏、卡片、图标全部由 Win32 + GDI+ 自绘，
-不启动浏览器、不嵌入 WebView、不引入 UI 框架。
-
-四个页面：
-
-- **概览**：实时面板预览 + 真实系统指标 + 当前场景/主题/帧率；
-- **场景库**：缩略图由 `gm-render` 现场生成，点击即切换；
-- **设备**：USB 枚举、插件认领、`cooler runtime` 的 sidecar 日志；
-- **设置**：登录自启、面板主题、配置位置。
-
-窗口本身从不直接打开 USB：`启动推流` 拉起 `cooler runtime` 子进程，停止时一起结束；子进程还会
-继承窗口解析出的 `--plugin-dir`，所以窗口看到的驱动和推流用的驱动是同一批。
-
-```bash
-cargo run -- gui
-cargo run -- gui --page scenes
-cargo run -- gui --page overview --demo --screenshot workbench.png   # 与窗口同一条绘制路径
-cargo run -- gui --page overview --hover 1180,90                      # 悬停态截图
-```
-
-快捷键：`1`–`6` 切场景，空格启停推流，`Tab` 切页，`F5` 重扫设备。窗口使用 DWM 圆角与阴影，
-支持拖拽、双击最大化、边缘缩放和高 DPI。`--screenshot` 走的就是窗口本身的渲染器，截图即窗口，
-所以评审用的图不需要另开截图工具。
-
-![工作台 · 概览](images/workbench-overview.png)
+![工作台 · 概览](images/desktop-overview.png)
 
 <p align="center">
-  <img src="images/workbench-scenes.png" width="49%" alt="工作台 · 场景库" />
-  <img src="images/workbench-settings.png" width="49%" alt="工作台 · 设置" />
+  <img src="images/desktop-scenes.png" width="49%" alt="工作台 · 场景库" />
+  <img src="images/desktop-settings.png" width="49%" alt="工作台 · 设置" />
 </p>
 
 ## 插件
@@ -296,7 +267,7 @@ crates/
   gm-host/         组合根：用户插件 + 附带插件 → Catalog → 配置 → 驱动注册
   gm-runtime/      并发运行时：每设备 worker、有界队列、监督恢复
   gm-usb/          平台 USB 枚举（只列设备，不打开）
-  cooler-cli/      `cooler` 命令行：list / runtime / studio / gui / metrics / config / doctor / web / plugin
+  cooler-cli/      `cooler` 命令行：list / runtime / studio / metrics / config / doctor / web / plugin
 plugins/
   deepcool.spartacus/  随发行包附带的驱动插件：plugin.toml + driver/
 docs/
