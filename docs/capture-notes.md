@@ -97,13 +97,17 @@ l086-linker/getLinkerInfo | setLinkerInfo | getAllRpm | saveAllConfig
 
 ## 工具
 
+仓库只保留通用工具，取证期写的一次性脚本（应用内注入、按现场环境抓包）不入库。
+
 ```
-tools/capture/preload.js   注入用的钩子（只读，不改参数/返回值）
-tools/capture/inject.mjs   连接 CDP → 注入 → 采集 N 秒
-tools/capture/cdp.mjs      在主进程里求值（自动挑上下文）
-tools/capture/page.mjs     在渲染进程页面里求值
 tools/asar-extract.mjs     从 app.asar 按路径抽文件
 tools/asar-list.mjs        列 app.asar 条目（可带正则）
 tools/asar-find.mjs        在 app.asar 里定位字符串并映射回文件
 tools/strings.mjs          二进制字符串提取（ASCII + UTF-16）
+tools/usbpcap/*.ps1        抓特定 hub 与"应用启动瞬间"的 USBPcap 流程
+tools/usbpcap/*.mjs        pcap → jsonl → 端点统计 / 帧切分 / 校验复算
 ```
+
+这些工具都只作用于**你自己机器上的文件与自己设备的流量**。注入官方应用的那几个脚本
+（CDP 连接、preload 钩子）已从仓库移除：它们与互操作性无关，且离"规避技术措施"太近，
+不再分发。
