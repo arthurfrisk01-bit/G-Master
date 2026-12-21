@@ -51,3 +51,22 @@ jobs:
         run: pnpm --dir apps/desktop install --frozen-lockfile
       - name: typecheck and build
         run: pnpm --dir apps/desktop build
+
+  market:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: services/market -> target
+      - name: test
+        run: cargo test --manifest-path services/market/Cargo.toml --locked
+      - name: clippy
+        run: cargo clippy --manifest-path services/market/Cargo.toml --all-targets --locked -- -D warnings

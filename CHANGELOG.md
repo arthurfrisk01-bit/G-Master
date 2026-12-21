@@ -2,6 +2,16 @@
 
 All notable changes to G-Master. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **公共市场服务端 v0.1**（`services/market/`，独立 workspace）：发布
+  `https://g-master.teacross.cc/v1/market` 的目录/详情/下载/预览 API、发布者令牌
+  投稿、人工审核与 yank，以及浏览 / 投稿 / 管理网页；nginx、systemd、安装与打包
+  脚本随附。契约与部署见 [docs/marketplace.md](docs/marketplace.md)。客户端 V3
+  社区页与下载/安装闭环尚未接通。
+
 ## [1.0.1] - 2026-12-21
 
 V1 正式版。Windows 安装包完成真机复验，V1 的五条退出条件全部满足；仓库、CI 与发布

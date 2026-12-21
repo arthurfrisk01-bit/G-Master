@@ -56,7 +56,10 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 Windows 安装包已在真机复验：操作顺滑，全程没有控制台弹窗。
 渲染热路径已经重写，480×480 的 mock 渲染+编码从约 61 ms/帧降到约 8 ms/帧，为 24 fps 目标留出了余量。
 
-还没做的大饼：拖拽式布局编辑器、插件市场和沙箱、安装包代码签名、真机多设备并发。
+还没做的大饼：拖拽式布局编辑器、插件市场客户端与沙箱、安装包代码签名、真机多设备并发。
+公共市场服务端（目录、下载、投稿、人工审核）已上线：
+<https://g-master.teacross.cc/market>；代码与部署文件在
+[services/market](services/market/)，契约与运维见 [docs/marketplace.md](docs/marketplace.md)。
 
 一五一十的进度和下一步，都在 [docs/status.md](docs/status.md)。
 
@@ -89,7 +92,7 @@ cargo run -- runtime --plugin-dir plugins   # 画起来并推过去
 
 接新设备的推荐做法：让AI帮你写插件。
 本项目自备agents.md，让agent读取SOP后自动抓包分析并确认通信逻辑，总花费预估不到15分钟
-如果你接入了设备，也欢迎你考虑PR或者上传到我们还暂时不存在的插件市场
+如果你接入了设备，也欢迎你考虑 PR，或投稿到正在建设的社区市场
 
 ```bash
 cooler plugin new acme.panel --vid 0x2e3c --pid 0x0001
@@ -116,6 +119,7 @@ cooler plugin new acme.panel --vid 0x2e3c --pid 0x0001
 | 文档 | 内容 |
 |---|---|
 | [docs/status.md](docs/status.md) | 现在到哪、V1 要什么、下一步做什么（**唯一事实来源**） |
+| [docs/marketplace.md](docs/marketplace.md) | 公共市场服务：资源契约、投稿/审核接口、部署与运维 |
 | [docs/usage.md](docs/usage.md) | 安装、全部命令、控制台 API |
 | [docs/architecture.md](docs/architecture.md) | 分层、crate 边界、不变量 |
 | [docs/SOP-add-device.md](docs/SOP-add-device.md) | 接一台新设备：取证 → 插件 → 验证 |
