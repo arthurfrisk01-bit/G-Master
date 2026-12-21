@@ -1,0 +1,30 @@
+[package]
+name = "tcomas-cf500"
+description = "G-Master 驱动插件：TCOMAS CF500（FLW 星珀）1024x600 机箱副屏，以 sidecar 进程运行"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "tcomas-cf500"
+path = "src/main.rs"
+
+[dependencies]
+gm-core = { workspace = true }
+gm-sidecar = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+gm-json = { workspace = true }

@@ -16,6 +16,7 @@ members = [
     "crates/gm-usb",
     "plugins/deepcool.spartacus/driver",
     "plugins/deepcool.assassin-v/driver",
+    "plugins/tcomas.cf500/driver",
 ]
 
 [workspace.package]

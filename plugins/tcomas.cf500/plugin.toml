@@ -1,0 +1,21 @@
+# TCOMAS CF500（FLW 星珀）机箱副屏驱动插件。
+#
+# 和第三方插件走同一套契约：宿主只读这份清单、按 vid/pid 认领、启动 executable
+# 并在 stdio 上讲协议 v1。宿主代码里没有这款设备的任何知识。
+#
+# 协议来自 2026-12-04 的真机抓包与官方应用逆向（TCOMAS-CF500-protocol-kit）；
+# 本插件实现尚未在真机上回归，因此 confidence 保持 medium，能力带 unverified。
+id = "tcomas.cf500"
+name = "TCOMAS CF500 (FLW 星珀)"
+version = "1.1.0"
+kind = "driver"
+api_version = 1
+description = "TCOMAS CF500（FLW 星珀）1024x600 机箱副屏（USB HID JPEG 帧流，1A2C:1529）"
+
+[driver]
+executable = "bin/tcomas-cf500"
+transport = "stdio"
+vid = 0x1A2C
+pid = 0x1529
+# 协议有真机抓包证据，但本插件实现还没有在真机上回归；不写 high。
+confidence = "medium"

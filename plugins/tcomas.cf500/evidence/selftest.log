@@ -1,0 +1,29 @@
+$ cargo run -q -p tcomas-cf500 -- selftest
+selftest ok: packets=3 bytes=3075 acknowledged=false
+
+$ cargo test -p tcomas-cf500
+test protocol::tests::later_packets_carry_their_index_and_no_start_flag ... ok
+test protocol::tests::first_packet_carries_total_count_and_start_flag ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/tcomas-cf500/de42b7103f23f615/out/tcomas_cf500-de42b7103f23f615)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/sidecar.rs (target/debug/build/tcomas-cf500/14ff1dcf4a1866dc/out/sidecar-14ff1dcf4a1866dc)
+
+running 2 tests
+test speaks_protocol_v1_without_a_subcommand ... ok
+test refuses_unregistered_models_and_reports_missing_devices ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tcomas_cf500
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
