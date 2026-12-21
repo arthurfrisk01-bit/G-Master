@@ -20,6 +20,7 @@
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ./scripts/check-platform.sh
+./scripts/check-versions.sh
 ./scripts/check-plugin.sh <插件 id> --plugin-dir plugins   # 改了驱动插件时
 pnpm --dir apps/desktop build                             # 改了桌面端时
 ```

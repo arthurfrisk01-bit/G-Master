@@ -11,6 +11,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+./scripts/check-versions.sh
+
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
 HOST="$(rustc -vV | sed -n 's/^host: //p')"
 NAME="g-master-${VERSION}-${HOST}"

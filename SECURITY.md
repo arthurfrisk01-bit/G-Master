@@ -4,8 +4,8 @@
 
 **不要公开开 issue。** 用下面任一方式私下联系维护者：
 
-- 在 https://git.teacross.cc/cross/g-master 上给维护者（@cross）发消息；
-- 若站点不可用，发邮件到仓库 issue 里维护者公开的联系方式。
+- 在 GitHub 仓库的 **Security → Report a vulnerability** 提交私密报告（推荐）；
+- 若该入口不可用，发邮件到 teacross@naamtaan1008.com。
 
 请附上：受影响的版本（`cooler --version` 或安装包版本）、复现步骤、影响面。
 48 小时内会收到确认，修复后会在 CHANGELOG 里致谢（除非你要求匿名）。

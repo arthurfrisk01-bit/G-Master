@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+      - name: install udev headers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libudev-dev
+      - name: toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-gnu
+      - name: cache
+        uses: Swatinem/rust-cache@v2
+      - name: test
+        run: cargo test --workspace --locked
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: clippy (windows target)
+        # check-only: no linker / dlltool needed
+        run: cargo clippy --workspace --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings
+      - name: platform guards
+        run: ./scripts/check-platform.sh
+      - name: version sync
+        run: ./scripts/check-versions.sh
+
+  desktop-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+      - name: node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+      - name: install
+        run: pnpm --dir apps/desktop install --frozen-lockfile
+      - name: typecheck and build
+        run: pnpm --dir apps/desktop build

@@ -7,7 +7,7 @@
 # 开发时：cargo build -p deepcool-assassin-v，再复制到 bin/（见 README.md）。
 id = "deepcool.assassin-v"
 name = "DeepCool ASSASSIN V VISION"
-version = "1.0.0-alpha"
+version = "1.0.1"
 kind = "driver"
 api_version = 1
 description = "DeepCool ASSASSIN V VISION 480x854 竖屏（H623 协议，真机验证）"

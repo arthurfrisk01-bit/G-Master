@@ -14,7 +14,7 @@ G-Master 的 Windows 桌面端：面板预览、真实指标、场景切换、�
 
 ## 安装
 
-从站点 release 下载 `G-Master-<version>-Setup-x64.exe`，双击安装：
+从 [GitHub Releases](https://github.com/arthurfrisk01-bit/G-Master/releases) 下载 `G-Master-<version>-Setup-x64.exe`，双击安装：
 
 - 按当前用户安装到 `%LOCALAPPDATA%\G-Master`，不需要管理员权限；
 - 自动检测 WebView2，缺失时静默安装随包运行时；

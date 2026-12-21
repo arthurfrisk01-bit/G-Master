@@ -2,52 +2,51 @@
 
 > **这份文档回答三个问题：现在在哪、V1 要在哪、下一步做什么。**
 > 架构细节见 [architecture.md](architecture.md)，决策依据见 [decisions/](decisions/)，
-> 本版发行说明见 [release-notes-1.0.0-alpha.md](release-notes-1.0.0-alpha.md)。
+> 本版发行说明见 [release-notes-1.0.1.md](release-notes-1.0.1.md)。
 >
-> 版本：1.0.0-alpha · 更新：2026-12-09 · 维护者：cross（人 + coding agent 协作）
+> 版本：1.0.1 · 更新：2026-12-21 · 维护者：cross（人 + coding agent 协作）
 >
 > **维护规则：每个里程碑状态变化、每次合并分支、每次发布，都要回来改这张表。**
 
 ## 1. 一句话现状
 
-2026-12-09：Windows 安装包第一次装进了真机（V1 条件 4 的主体成立），但首轮实测暴露了
-**不可接受的使用体验**——每次操作都明显迟滞，并且大约每秒弹一次控制台窗口。根因是三条叠加：
-`nvidia-smi` 在 UI 线程同步跑、Tauri 同步命令把整帧渲染压在主线程、指标与预览每秒重算。
-本版已修（后台采样线程 + 命令下放到阻塞线程池 + 子进程一律 `CREATE_NO_WINDOW`），
-等真机复验。
+2026-12-21：**V1 完成，发布 v1.0.1。** 五条 V1 退出条件全部成立；Windows 安装包完成
+真机复验（操作顺滑、无控制台弹窗），渲染热路径重写，sidecar 错误码与 CLI 维护性问题
+收尾，仓库、CI 与发布渠道迁移到 GitHub。
 
-同时 **V1 从 6 条收缩为 5 条**：第三台设备不再作为 V1 门槛（没有硬件就无法验证），
-改为公开发布后由社区按 SOP 接入的第一批目标。
+- 示例驱动与宿主彻底分离：`plugins/deepcool.spartacus/`、`plugins/deepcool.assassin-v/`
+  随包但走同一套 sidecar 契约，`crates/` 零设备知识（V1 条件 1/2 ✅）；
+- Windows 真机复验（2026-12-21，维护者）：安装 → 工作台 → 指标/预览 → 切页与设置 →
+  启停推流，全程无控制台弹窗、操作顺滑（V1 条件 3 ✅）；
+- GitHub Releases 发布 v1.0.1（安装包、绿色版、Linux 包与 sha256），对应 CHANGELOG 与
+  release notes（V1 条件 4 ✅）；
+- CI 运行在 GitHub Actions，test、clippy（Linux + Windows 目标）、平台守卫、版本同步
+  与桌面端构建都纳入（V1 条件 5 ✅）；
+- 渲染热路径：`fill_rect` / `fill_round_rect` 跳过直边 SDF。480×480 q82 的 mock 基准中
+  `pixel` 的渲染+编码从约 61 ms/帧降到约 8 ms/帧，`dashboard` 从约 19 ms 降到约 13 ms；
+  输出像素不变；
+- `cargo test --workspace` 315 通过 / 0 失败；`scripts/check-platform.sh` 通过。
 
-- 仓库只保留协议结论与取证脚本：原始抓包、官方应用提取物与 USBPcap 安装包都不入库；
-  历史里也没有（`scripts/check-platform.sh` 在 CI 里守住复发）；
-- 示例驱动搬成了 `plugins/deepcool.spartacus/` sidecar 插件，`crates/` 对它零提及（V1 条件 2 ✅）；
-- 站点上有首个 release、标签、里程碑、issue/PR 模板与分支保护，CI 在自托管 runner 上跑
-  test + clippy（Linux 与 Windows 目标）+ 平台守卫（V1 条件 5 ✅）；
-- Windows 侧真实指标 → 渲染 → 推流 → 1024×600 实物面板已跑通并有照片证据（V1 条件 3 的主体）；
-- **第二台真机接入完成**：DeepCool ASSASSIN V VISION（`3633:0033`，480×854 竖屏）作为
-  `plugins/deepcool.assassin-v/` 跑通 L1 + L3（runtime 900 帧 / 约 64 s，`err=None`，屏幕目视确认）。
-- **Windows 安装包首次真机安装成功（2026-12-09）**：`custom-protocol` 修复生效，
-  装完开箱就是工作台，不再连 `localhost:1420`。
-
-剩下的：把本版装到同一台真机上，确认卡顿与控制台弹窗消失——这是 V1 的最后一颗门闩。
+V1 之后的主线回到社区设备接入和外设扩展，不再把发布本身当门槛。
 
 ## 2. 事实基线（可复核）
 
 | 项 | 值 | 复核方式 |
 |---|---|---|
-| 版本 | 1.0.0-alpha（tag `v1.0.0-alpha`，站点 1 条 release，带安装包 + 绿色版 + sha256） | `git tag -l`、站点 release 列表 |
-| main 头 | 以 `git log -1` 为准（本轮基线见 §9） | `git log --oneline -1` |
-| crate | 13 个（`gm-adapter-l086` / `cooler-core` / `cooler-usb` 已并入插件或被 `gm-usb` 取代） | `ls crates` |
-| 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/`（均随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
-| Rust 代码量 | 约 29,600 行 | `git ls-files '*.rs' \| xargs wc -l` |
-| 测试 | main 299 / 0；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
+| 版本 | 1.0.1（tag `v1.0.1`；GitHub Releases 带安装包 + 绿色版 + Linux 包 + sha256） | `git tag -l`、GitHub Releases |
+| main 头 | 以 `git log -1` 为准 | `git log --oneline -1` |
+| crate | 13 个 | `ls crates` |
+| 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/`（随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
+| Rust 代码量 | 约 2.6 万行（`crates/`、`plugins/`、`apps/desktop/src-tauri/src`） | `find crates plugins apps/desktop/src-tauri/src -name '*.rs' \| xargs wc -l` |
+| 测试 | 315 通过 / 0 失败；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
 | 平台守卫 | `scripts/check-platform.sh` 零容忍：`crates/` 不得出现示例驱动名、不得依赖驱动插件、不得跟踪抓包/二进制 | 该脚本 |
-| 文档 | 22 份文档（含本文、SOP、协议与两份审核）+ 15 份 ADR；仓库根另有 `CONTRIBUTING.md`、`SECURITY.md`、`NOTICE`、`TRADEMARK.md`、`LICENSE-ADDITIONAL-TERMS.md` | `ls docs/*.md docs/decisions` |
-| 真机证据 | 2 台。① DeepCool SPARTACUS（L086）——289 帧抓包逐帧复核 + 2026-12-04 Windows 实物面板照片（[issue #2](https://git.teacross.cc/cross/g-master/issues/2)）；2026-12-06 插件化后 GUI/CLI 各跑通一次真机推流（480 帧 / 35.3 s，约 13.6 fps）。② DeepCool ASSASSIN V VISION（H623，`3633:0033`）——官方 addon 反汇编 + 真机 900 帧连续推流，见 `plugins/deepcool.assassin-v/evidence/` 与 [protocol-h623.md](protocol-h623.md)。**安装包 2026-12-09 真机安装成功**（开箱可用，条件 3 的"能装、能开"成立）；同一轮实测暴露出卡顿与每秒控制台弹窗，本版修复后待复验 | [protocol-l086.md](protocol-l086.md) |
-| 分支 | 只有 `main`，单条历史（本版即首个公开提交） | `git branch -a`、`git log --oneline` |
-| Windows 产物 | `dist/G-Master-1.0.0-alpha-Setup-x64.exe`（含 WebView2 引导器）与绿色版 zip，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
-| CI / 协作 | Actions 自托管 runner（docker 执行器）；main 受保护（push whitelist），CI 含 Windows 目标 clippy | 站点 Actions 与分支设置 |
+| 版本守卫 | `scripts/check-versions.sh`：workspace、随包插件清单、桌面端版本必须一致；CI 与打包脚本都会跑 | 该脚本 |
+| 文档 | 含本文、SOP、协议记录、release notes 与 ADR；文档入口见 [README.md](README.md) | `ls docs/*.md docs/decisions` |
+| 真机证据 | 2 台。① DeepCool SPARTACUS（L086）——289 帧抓包逐帧复核 + 2026-12-04 Windows 实物面板照片；插件化后 GUI/CLI 各跑通一次真机推流。② DeepCool ASSASSIN V VISION（H623，`3633:0033`）——官方 addon 反汇编 + 真机 900 帧连续推流，见 `plugins/deepcool.assassin-v/evidence/` 与 [protocol-h623.md](protocol-h623.md)。**Windows 安装包 2026-12-09 首次真机安装成功，2026-12-21 维护者完成复验**（条件 3 ✅） | [protocol-l086.md](protocol-l086.md)、release notes |
+| 分支 | 只有 `main` | `git branch -a` |
+| Windows 产物 | `dist/G-Master-1.0.1-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.0.1-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
+| Linux 产物 | `dist/g-master-1.0.1-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
+| CI / 协作 | GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、桌面端类型检查与构建；issue/PR 模板在 `.github/` | GitHub Actions |
 
 ## 3. 里程碑现状
 
@@ -55,18 +54,16 @@
 |---|---|---|---|
 | **M0** Hardware Proof | 至少一台真实设备成功显示 | ✅ 完成 | — |
 | **M1** Runtime Skeleton | DeviceManager、状态机、Driver API、能力模型、Mock Driver | ✅ 完成（mock 验证） | — |
-| **M2** First Driver Plugin | 首个真实设备驱动以插件形式稳定显示 | ✅ 代码完成 + 真机回归（ADR 0014） | 吞吐约 13.6 fps，低于 24 fps 目标；瓶颈在渲染/编码，见 §6 |
+| **M2** First Driver Plugin | 首个真实设备驱动以插件形式稳定显示 | ✅ 完成 + 真机回归（ADR 0014） | 渲染热路径已优化；真机 10 分钟 24 fps 连续推流记录仍建议补 |
 | **M3** Multi-device | 第二个驱动、第二套协议、真机多设备 | 🟡 进行中 | 第二款设备已接入（ASSASSIN V VISION，独立插件）；真机多设备并发未测 |
-| **M4** Display Studio | 布局、Widget、预览、真实指标 | 🟡 收尾 | Tauri 工作台已落地（四页 + 实时预览 + 指标 + 运行时控制），安装包已真机装通；卡顿与控制台弹窗本版已修，待复验 |
-| **M5** MVP Release | 配置、日志、Web 控制台、安装包、文档 | 🟡 收尾 | 安装包已真机装通；待本版复验；签名未做（V1 非目标） |
+| **M4** Display Studio | 布局、Widget、预览、真实指标 | ✅ 完成 | Tauri 工作台、实时预览、指标与运行时控制均已落地；Windows 真机复验完成 |
+| **M5** MVP Release | 配置、日志、Web 控制台、安装包、文档 | ✅ 完成 | v1.0.1 发布；签名与插件市场不在 V1 |
 | **M6** Plugin Foundation | 注册表、清单、内容包、驱动插件 | ✅ 完成 | 安装、签名、权限声明未做（V1 非目标） |
 
-`Phase 0` 门槛（3 款设备 / 2 种通信方案 / 完整协议分析 / Windows 驱动绑定结论）**未达标**，
-M0 达标不等于 Phase 0 达标。
+`Phase 0` 研究门槛（3 款设备 / 2 种通信方案 / 完整协议分析 / Windows 驱动绑定结论）
+仍未达标；第三台设备已明确不作为 V1 门槛，改为社区目标。
 
 ### 3.1 能力清单（逐项）
-
-原先在 README 的进度表，按"单一事实来源"并到这里；README 只保留一段"现在能做什么"。
 
 | 能力 | 状态 |
 |---|---|
@@ -76,14 +73,14 @@ M0 达标不等于 Phase 0 达标。
 | `DeviceManager` 状态机 / 故障隔离 / 恢复 | ✅ 状态机测试（mock） |
 | 能力模型 `DisplayCapabilities` | ✅ schema v1，真机数据 + `unverified` 标记 |
 | 多设备并发调度（线程 / 队列 / 背压） | 🟡 M3 逻辑与 mock 验证；真机多设备未测 |
-| 渲染引擎（画布 / 文字 / 布局 / 场景） | ✅ M4 第一刀，确定性输出 |
+| 渲染引擎（画布 / 文字 / 布局 / 场景） | ✅ 确定性输出；矩形/圆角快速路径（1.0.1） |
 | 真实指标 —— Linux | ✅ `/proc` + sysfs + `nvidia-smi`，来源可诊断 |
 | 真实指标 —— Windows | ✅ `GetSystemTimes` / `GlobalMemoryStatusEx` / `GetIfTable2`，数据源标签已按平台修正 |
 | GPU 占用率 / GPU 温度 | 🟡 NVIDIA / AMD 可用；Intel i915 多数内核不暴露 |
 | 风扇转速 | 🟡 有 hwmon 风扇才可用；容器 / 笔记本常缺 |
 | Web 控制台（浏览器） | ✅ 实时预览 + 指标 + 场景/主题切换 |
-| 桌面工作台 | 🟡 Tauri 四页（概览 / 场景 / 设备 / 设置），安装包已真机装通；卡顿与控制台弹窗本版已修，待复验 |
-| 真机推流吞吐 | 🟡 ~13.6 fps（480 帧 / 35.3 s），目标 24 fps；瓶颈在渲染+编码 |
+| 桌面工作台 | ✅ Tauri 四页（概览 / 场景 / 设备 / 设置），安装包已安装并完成真机复验 |
+| 真机推流吞吐 | 🟡 渲染热路径已修复（mock 480×480 约 8 ms/帧）；真机 10 分钟 24 fps 记录待补 |
 | 插件：主题包 / 场景包 / 驱动 sidecar | ✅ 全链路；安装、签名、沙箱未做 |
 | 组合根 `gm-host` | ✅ 插件 / Catalog / 配置 / 驱动装配集中一处，CLI 只做展示 |
 | 桌面 UI / 交互式布局编辑 | 🟡 无边框工作台；拖拽布局编辑器 ❌ |
@@ -95,27 +92,26 @@ M0 达标不等于 Phase 0 达标。
 
 ## 4. V1 的目标（可验证的退出条件）
 
-V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全部满足才算 V1：
+V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全部满足才算 V1；2026-12-21
+起全部成立。
 
-| # | 退出条件 | 验证方式 | 现状（2026-12-09） |
+| # | 退出条件 | 验证方式 | 现状（2026-12-21） |
 |---|---|---|---|
 | 1 | **平台零设备知识**：核心三 crate 不依赖示例驱动，独立编译、测试通过 | `cargo test -p gm-core -p gm-runtime -p gm-render` | ✅ 由 `scripts/check-platform.sh` 在 CI 里守住 |
 | 2 | **驱动全部外部化**：示例驱动搬到 `plugins/`，宿主不再出现它的名字 | `grep -rliE 'spartacus\|l086\|deepcool\|0x3633' crates/` 为空 | ✅ 空；宿主无任何内置真实驱动（ADR 0014） |
-| 3 | **Windows 可用**：原生工作台 + 真实指标 + 安装包/登录自启，且**操作不卡、无控制台弹窗** | 安装包真机安装 + 一轮交互实测 | 🟡 安装包已真机装通；卡顿与每秒 cmd 弹窗已定位并修复，**等本版真机复验** |
-| 4 | **可发布**：站点上有 release（带产物），与 CHANGELOG、release notes 对应 | 站点 release 列表 | ✅ 1 条 release（v1.0.0-alpha），挂安装包 + 绿色版 + sha256 |
-| 5 | **可协作**：main 永远绿，改动经 CI 把关（默认直接提交 main，必要时短命分支），issue 记录真机取证任务 | 站点 Actions / issue 列表 | ✅ 分支保护 + CI 必过；issue 覆盖待办 |
+| 3 | **Windows 可用**：原生工作台 + 真实指标 + 安装包/登录自启，且**操作不卡、无控制台弹窗** | 安装包真机安装 + 一轮交互实测 | ✅ 2026-12-21 维护者真机复验完成 |
+| 4 | **可发布**：GitHub Releases 有 release（带产物），与 CHANGELOG、release notes 对应 | GitHub Releases 列表 | ✅ v1.0.1（安装包 + 绿色版 + Linux 包 + sha256） |
+| 5 | **可协作**：main 永远绿，改动经 CI 把关（默认直接提交 main，必要时短命分支），issue 记录真机取证任务 | GitHub Actions / issue 列表 | ✅ CI 覆盖 test、clippy、守卫与桌面构建；模板在 `.github/` |
 
-当前 **4 / 5**，唯一未闭合的是条件 3 的复验。明确**不在 V1 内**：风扇/水泵/RGB、固件刷写、
-在线驱动市场、插件沙箱与签名、多语言 UI。
+明确**不在 V1 内**：风扇/水泵/RGB、固件刷写、在线驱动市场、插件沙箱与签名、多语言 UI。
 
 ### 4.1 V1 之后：靠社区补齐的部分
 
-**第三台设备 / 更多协议族不再作为 V1 门槛**（2026-12-09 决定）：没有硬件就无法安排验证，
-把它当门槛只会卡住发布。公开发布后按下面两条走，效果与"自己攒够三台"等价：
+第三台设备 / 更多协议族不是 V1 门槛。公开发布后按两条走：
 
-- issue #4 保持开放，写清"我们需要的接口形态"（HID / Serial / 别家 bulk 各自怎么取证），
-  任何人按 [SOP-add-device.md](SOP-add-device.md) 跑通一台，就等于补一条 `docs/protocol-*.md`
-  + 一个 `plugins/<vendor>.<name>/`；
+- 在 GitHub Issues 提设备取证任务，写清"我们需要的接口形态"（HID / Serial / 别家 bulk
+  各自怎么取证）；任何人按 [SOP-add-device.md](SOP-add-device.md) 跑通一台，就等于补一条
+  `docs/protocol-*.md` + 一个 `plugins/<vendor>.<name>/`；
 - 平台承诺不变：插件契约与 `crates/` 的零设备知识由 CI 守住，社区驱动与官方示例走同一条路。
 
 同期还要补的前置条件（对外大规模收驱动前必须做）：插件签名 / 沙箱 / 权限声明，
@@ -123,99 +119,92 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 ## 5. 当前战线
 
-### A. 已经关闭的三条
+### A. 1.0.1 的六项收尾（已完成）
 
-1. **仓库合规** —— 原始抓包、USBPcap 安装包、官方应用提取二进制与反汇编导出都不入库，
-   历史里也没有残留；`.gitignore` 与 `check-platform.sh` 在 CI 里挡住复发。
-2. **CI 与守卫** —— `.forgejo/workflows/ci.yml`：test、clippy（Linux + Windows 目标）、平台守卫；
-   仓库级 runner 由 systemd 托管（`forgejo-runner.service`）。main 已设分支保护。
-3. **站点** —— 描述、标签、V1 里程碑、issue/PR 模板；release 都挂产物。
+1. **渲染热路径** —— [canvas.rs](../crates/gm-render/src/canvas.rs) 的 `fill_rect` /
+   `fill_round_rect` / `stroke_round_rect` 改用快速路径，只在圆角算 SDF；新增旧算法对照
+   测试与 `crates/gm-render/examples/render_bench.rs` 基准。480×480 q82 的 mock 基准：
+   `pixel` 约 61 → 8 ms，`dashboard` 约 19 → 13 ms。
+2. **Windows 真机复验** —— 2026-12-21 完成，V1 条件 3 闭合（详见 §3、§5.C）。
+3. **sidecar 错误码** —— `not_ready` / `already_known` 按协议文档 §6 往返映射，
+   `not_ready` 附带可选 `device` / `state` 字段，未知 code 仍降级 `Driver`（旧问题 #9）。
+4. **CLI 拆模块** —— `crates/cooler-cli/src/main.rs` 从 2,331 行拆到 118 行，按子命令
+   分成 16 个模块；行为与输出不变，仍不引入 clap（旧问题 #6）。
+5. **版本同步守卫** —— 新增 `scripts/check-versions.sh`，CI 与打包脚本都调用。
+6. **迁移到 GitHub** —— 删除 Forgejo 工作流/模板与文档引用；CI、issue/PR 模板、发布
+   改到 GitHub；`origin` 指向 GitHub。
 
 ### B. 真机推流基线（2026-12-06）
 
 插件装进用户插件目录后 `cooler list` 以 High 认领；CLI 与桌面端各跑通一次
-「启动 → 推流 → 停止」。持续 480 帧 / 35.3 s ≈ **13.6 fps**（配置 24 fps 未达标）；mock 渲染+编码
-62 ms/帧，sidecar 往返再加约 11 ms，瓶颈在 `gm-render` 的逐像素渲染，不在管道。推流结束后屏幕恢复官方画面。
+「启动 → 推流 → 停止」。持续 480 帧 / 35.3 s ≈ 13.6 fps（配置 24 fps 未达标）；
+当时的基准显示瓶颈在 `gm-render` 渲染而不是管道。1.0.1 的快速路径已把 mock 渲染
+成本降了一个数量级，**下一次真机长稳推流要补 24 fps 记录**。
 
-### C. Tauri 桌面端与 Windows 安装包（2026-12-08 起，2026-12-09 真机首测）
+### C. Tauri 桌面端与 Windows 安装包
 
 - 新 GUI：`apps/desktop/`（Tauri 2 + 零依赖 TypeScript + Vite），四页、实时预览、真实指标、
   运行时子进程、登录自启；`crates/` 仍与 GUI 工具链无关（独立 workspace）。
 - 安装包：自带 NSIS 脚本（中文、按用户安装、WebView2 兜底、卸载项、可选自启），
   由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；打包脚本断言 GUI 里嵌了
   Vite 入口，防止再发 dev 构建。
-- **真机首测（2026-12-09）**：安装包装进 Windows 真机，开箱即工作台，条件 3 的"能装、能开"
-  成立。但同一轮实测发现两个不可接受的缺陷：
-  1. **操作极度迟滞** —— 每个交互都要等；
-  2. **约每秒弹一次控制台窗口** —— 屏幕被反复打断。
-
-**根因（本版修复）**：三个问题叠加，全部在"UI 线程被占住"这条线上：
-
-| 根因 | 修复 |
-|---|---|
-| `gm-metrics` 每秒 spawn 一次 `nvidia-smi`，GUI 是无控制台子系统，子进程会弹窗 | 所有 `nvidia-smi`、sidecar、`schtasks` 子进程加 `CREATE_NO_WINDOW` |
-| 指标采样在命令里同步跑（`nvidia-smi` 单次 50–400 ms），命令又持有全局状态锁 | 采样搬到独立线程，每秒刷新缓存；命令只克隆缓存值 |
-| Tauri 同步命令在主线程执行，预览渲染 + PNG 编码 + base64 每秒一次全压在主线程 | 所有重命令改 `async` + `spawn_blocking`；预览降到 1 fps，窗口隐藏时暂停轮询 |
-| 标题栏 `backdrop-filter: blur(20px)` 与整窗重绘叠加 | 换成纯色背景 |
-
-
-还差：**本版真机复验**（安装 → 操作顺滑 → 无弹窗 → 截图）、**吞吐优化**（13.6 → 24 fps，见 §6/§7）。
+- **2026-12-09 首次真机安装**成功，同时暴露操作迟滞与每秒控制台弹窗；根因是 UI 线程
+  被占住（指标同步采样、Tauri 同步命令、每秒重算预览）。修复为后台采样线程 +
+  阻塞线程池 + 子进程一律 `CREATE_NO_WINDOW` + 预览降到 1 fps。
+- **2026-12-21 维护者完成本版真机复验**：安装、打开工作台、指标与预览、切页与设置、
+  启停推流全程无控制台弹窗，操作顺滑；条件 3 闭合。
 
 ### D. 公开发布之后：第三台设备与社区驱动
 
-第三台设备已从 V1 退出（2026-12-09）：没有硬件就无法安排验证，把它当门槛只会卡住发布。
-公开后按 [SOP-add-device.md](SOP-add-device.md) 由社区补：取证 → `cooler plugin new` → 三级验证，
-每台产出一份 `docs/protocol-*.md` + 一个 `plugins/<vendor>.<name>/`。issue #4 继续跟踪，
-写清想要的接口形态（HID / Serial / 别家 bulk）。
+第三台设备不作为 V1 门槛。公开后按 [SOP-add-device.md](SOP-add-device.md) 由社区补：
+取证 → `cooler plugin new` → 三级验证，每台产出一份 `docs/protocol-*.md` +
+一个 `plugins/<vendor>.<name>/`。GitHub Issues 继续跟踪接口形态。
 
 ## 6. 问题与优先级
 
-| 级别 | 问题 | 为什么现在做 |
+| 级别 | 问题 | 状态 / 为什么现在做 |
 |---|---|---|
-| ~~P0~~ | ~~公开仓库跟踪抓包/安装包/官方应用提取代码~~ → **已清除历史** | 已关闭；守卫在 CI 里防止复发 |
-| ~~P0~~ | ~~`gm-host` 硬依赖示例驱动~~ → **已外部化** | 已关闭（ADR 0014） |
-| ~~P0~~ | ~~无 CI~~ → **已上线并设分支保护** | 已关闭 |
-| ~~P0~~ | ~~Windows 分支冲突与硬规则 4 违规~~ → **已整改并合并**（PR #7） | 剩真机截图 |
-| ~~P0~~ | ~~Tauri 安装包真机安装验证~~ → **已真机安装（2026-12-09）** | 开箱可用，条件 3 的"能装"成立 |
-| **P0** | 本版真机复验（卡顿 + 控制台弹窗） | 已定位并修复；不复验就不能算"用户能装上就用" |
-| **P1** | Tauri 前端无自动化 UI 测试 | 目前只有 `tsc` + 人工截图；关键交互（启停、保存设置）靠手测 |
-| **P1** | 真机吞吐 ~13.6 fps（480 帧 / 35.3 s），低于 24 fps 目标 | mock 渲染+编码 62 ms/帧、sidecar 往返再加 ~11 ms；瓶颈是 `gm-render` 逐像素 SDF，不是 base64 管道 |
-| **P1** | `plugin.toml` 的 `version` 与 workspace 版本要手动同步 | 发版时容易漏 |
+| ~~P1~~ | ~~真机吞吐受 `gm-render` 逐像素 SDF 拖累~~ | ✅ 1.0.1 修复；mock 基准 `pixel` 61→8 ms。真机 10 分钟 24 fps 记录仍待补 |
+| ~~P1~~ | ~~sidecar `not_ready` 被解成 `Driver`（旧 #9）~~ | ✅ 1.0.1 修复：错误码往返测试覆盖全部 code |
+| ~~P1~~ | ~~`cooler-cli/src/main.rs` 约 2,300 行（旧 #6）~~ | ✅ 1.0.1 拆为 16 个模块，main.rs 118 行 |
+| ~~P1~~ | ~~`plugin.toml` 版本与 workspace 手动同步~~ | ✅ 1.0.1 加 `scripts/check-versions.sh`，CI 与打包都跑 |
+| **P1** | 真机 10 分钟 24 fps 连续推流记录 | 渲染成本已降下来；还缺一份真机长稳数据 |
+| **P1** | Tauri 前端无自动化 UI 测试 | 仍只有 `tsc` + 构建 + 人工截图；关键交互靠手测 |
 | **P1** | 清单最高只能声明 `high`；"项目方授予 verified"没有机制 | 硬规则 1 的落地缺口（ADR 0014 已记） |
-| **P1** | sidecar 的 `not_ready` 错误码被宿主解成 `Driver`，与协议文档 §6 不一致 | issue #9，改动前就存在 |
-| **P1** | `cooler-cli/src/main.rs` 约 2,300 行承载全部子命令 | issue #6 |
 | **P2** | 单设备自动挑选、keepalive 1 s 未实测 | 真机多设备阶段 |
 | **P2** | 插件无签名/沙箱/权限声明 | 对外接受社区驱动前的前置条件 |
 | **P2** | 控制台仍无鉴权（已有 Host/Origin 守卫，挡 rebinding 与跨站写入） | 对外暴露到非回环地址前必须加认证（见 `SECURITY.md`） |
-| **P2** | 桌面端 CSP 已从 `null` 改为白名单策略，但只在构建期验证过 | 下次真机启动要确认界面、预览、IPC 全部正常 |
-| **P2** | 第三台设备 / 第二种通信方案 | V1 之后由社区按 SOP 补（issue #4，见 §4.1） |
+| **P2** | 桌面端 CSP 已从 `null` 改为白名单策略 | 真机启动已确认界面、预览、IPC 正常；后续改动继续回归 |
+| **P2** | 第三台设备 / 第二种通信方案 | V1 之后由社区按 SOP 补 |
+| **P2** | GitHub `main` 分支保护尚未在仓库设置中开启 | CI 已在 push/PR 触发；开启保护需要仓库管理员设置或 API token |
 
 ## 7. 下一步（按顺序，含验收）
 
-1. **本版真机复验**（P0，issue #5）——在 Windows 上装 `G-Master-1.0.0-alpha-Setup-x64.exe`，
-   验收：安装 → 打开工作台 → 指标/预览正常 → 切换页签与设置不迟滞 → **全程无控制台弹窗**
-   → 启停推流 → 截图回传。失败项按日志继续修。
-2. **真机吞吐优化**（P1）——验收：渲染+编码降到约 30 ms/帧，连续推流 10 分钟稳定 ≥24 fps；
-   当前 13.6 fps。
-3. **发 V1**（P0，复验通过后）——打 `v1.0.0`（去掉 alpha 后缀），
-   写 release notes，站点 release 挂安装包 + 绿色版 + sha256，README 面向公众更新。
-4. **SOP v1.0 落地自检**（P1）——用 `plugins/deepcool.spartacus` 走一遍
-   `scripts/check-plugin.sh`，把输出补进 `evidence/`，确认 SOP 里的命令都可执行。
-5. **补 minor 债**（P1）——`not_ready` 映射（#9）、`plugin.toml` 版本同步、CLI 拆模块（#6）。
+1. **真机 24 fps 长稳记录**（P1）——连续推流 10 分钟，记录实际 fps；验收：稳定 ≥24 fps，
+   且与 1.0.1 的渲染基准对照。
+2. **桌面端 UI 自动化**（P1）——至少覆盖启动、切页、场景切换、启停推流的冒烟流程。
+3. **插件签名 / 沙箱 / 权限声明**与 `verified` 授予机制（P2，社区驱动前置）。
+4. **第三台设备**（社区，GitHub Issues 跟踪）——按 SOP 取证并新增协议文档与插件。
+5. **真机多设备并发**与 keepalive 1 s 实测（P2）。
+6. **GitHub 仓库设置**：为 `main` 开启分支保护（需要管理员权限）。
 
-## 8. 站点与协作约定
+## 8. 仓库与协作约定
 
-- 仓库以 `git.teacross.cc/cross/g-master` 为准，`main` 是唯一发布分支；
-- 默认直接提交 `main`（push whitelist 账号）；确需 PR 时只开一个短命分支，`cargo test` + `clippy` 通过后
-  合并并立即删除；
-- 真机取证任务用 issue 跟踪，结论写进 `docs/protocol-<name>.md`，大文件不进仓库；
-- 发版：`Cargo.toml` → CHANGELOG → release notes → `scripts/package.sh` → `scripts/package-desktop.sh`
-  → tag → 站点 release（产物挂安装包 / 绿色版 / tarball + sha256）。
+- 仓库以 `https://github.com/arthurfrisk01-bit/G-Master` 为准，`main` 是唯一发布分支；
+  旧的自托管站点（Forgejo / `git.teacross.cc`）已退役，不再作为发布或协作入口；
+- CI 运行在 GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、
+  桌面端类型检查与构建。push/PR 都会触发；
+- issue / PR 模板在 `.github/`；真机取证任务用 issue 跟踪，结论写进
+  `docs/protocol-<name>.md`，大文件不进仓库；
+- 发版：`Cargo.toml` → `CHANGELOG` → `release-notes` → `scripts/package.sh` →
+  `scripts/package-desktop.sh` → tag → GitHub Release（产物挂安装包 / 绿色版 / 源码包 +
+  sha256）。版本同步由 `scripts/check-versions.sh` 兜底。
 
 ## 9. 变更记录
 
 | 日期 | 变化 |
 |---|---|
+| 2026-12-21 | **V1 完成并发布 `v1.0.1`**。Windows 安装包真机复验通过（操作顺滑、无控制台弹窗）；`gm-render` 渲染热路径改为按行直填 + 圆角 SDF（mock `pixel` 61→8 ms）；sidecar 错误码修正；`cooler-cli` 拆成 16 个模块；新增版本同步守卫；仓库、CI、模板、发布渠道从 Forgejo 迁到 GitHub；删除 Forgejo 工作流、模板与旧站点链接 |
 | 2026-12-09 | **首次公开发布 `v1.0.0-alpha`**。公开前完成：仓库整理（`NOTICE` / `CONTRIBUTING`（DCO，无 CLA）/ `SECURITY` / `TRADEMARK`）、`cooler web` 的 Host/Origin 守卫、桌面端 CSP 白名单、证据日志与文档脱敏；许可证定为 `GPL-3.0-or-later` + GPLv3 §7(b) 署名条款，文档 CC BY 4.0，驱动骨架 MIT-0。历史重写为单条提交，本版即首个公开提交。同批删掉旧 Win32 工作台（`cooler gui`，约 4.9k 行）与取证期的一次性脚本、未引用素材 |
 
 ### 2026-12-09 之前（开发期，未公开）
@@ -227,4 +216,4 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 | M3 | 第二台真机 ASSASSIN V VISION（H623，480×854 竖屏）接入，独立插件 + 协议文档 + 180° 旋转 |
 | M4–M5 | 渲染引擎、真实指标（Linux `/proc` + hwmon + `nvidia-smi`，Windows `GetSystemTimes` 等）、本地 JSON 控制台、Tauri 桌面端与 NSIS 安装包 |
 | M6 | 插件基础：清单、内容包、驱动 sidecar 协议 v1；示例驱动外部化（ADR 0014） |
-| 治理 | CI（test + clippy Linux/Windows + 平台守卫）、`main` 分支保护、issue/PR 模板、设备接入 SOP v1.0 |
+| 治理 | CI（test + clippy Linux/Windows + 平台守卫）、分支保护、issue/PR 模板、设备接入 SOP v1.0 |

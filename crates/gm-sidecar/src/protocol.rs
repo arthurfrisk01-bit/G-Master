@@ -314,14 +314,27 @@ pub fn error_value(error: &Error) -> Value {
         Error::NotReady { .. } => "not_ready",
         Error::AlreadyKnown(_) => "already_known",
     };
-    Value::object([
+    let mut fields = vec![
         ("code", Value::string(code)),
         ("message", Value::string(error.to_string())),
-    ])
+    ];
+    // `NotReady` carries structured `device`/`state`; emit them as optional
+    // fields so hosts can rebuild the exact error. Older peers ignore unknown
+    // fields, and `message` still holds the full human-readable text.
+    if let Error::NotReady { device, state } = error {
+        fields.push(("device", Value::string(device)));
+        fields.push(("state", Value::string(state)));
+    }
+    Value::object(fields)
 }
 
 /// Decode an `error` object. An unknown code degrades to `Driver` so a newer
 /// sidecar still produces a useful message instead of being unreadable.
+///
+/// `not_ready` and `already_known` map to their dedicated variants per the
+/// protocol table. A `not_ready` object may carry optional `device`/`state`
+/// fields; older or non-Rust sidecars that only send `code` + `message` are
+/// still decoded from the canonical `device … is not ready (…)` text.
 pub fn error_from_value(value: &Value) -> Error {
     let message = value
         .get("message")
@@ -330,11 +343,33 @@ pub fn error_from_value(value: &Value) -> Error {
         .to_string();
     match value.get("code").and_then(Value::as_str) {
         Some("not_found") => Error::NotFound(message),
+        Some("driver") => Error::Driver(message),
         Some("transport") => Error::Transport(message),
         Some("unsupported") => Error::Unsupported(message),
         Some("capability") => Error::Capability(message),
+        Some("not_ready") => not_ready_from_value(value, message),
+        Some("already_known") => Error::AlreadyKnown(message),
         Some("protocol") => Error::Driver(format!("sidecar 协议错误: {message}")),
         _ => Error::Driver(message),
+    }
+}
+
+/// Rebuild `Error::NotReady` without losing the diagnostic text.
+///
+/// Structured `device`/`state` fields win. If a sidecar only sent `message`,
+/// parse the format `Error::Display` produces; any other message is kept as
+/// the state with an empty device.
+fn not_ready_from_value(value: &Value, message: String) -> Error {
+    let field = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_string);
+    let parsed = message
+        .strip_prefix("device ")
+        .and_then(|rest| rest.split_once(" is not ready ("))
+        .and_then(|(device, state)| state.strip_suffix(')').map(|state| (device, state)))
+        .map(|(device, state)| (device.to_string(), state.to_string()));
+    let (device, state) = parsed.unwrap_or_else(|| (String::new(), message));
+    Error::NotReady {
+        device: field("device").unwrap_or(device),
+        state: field("state").unwrap_or(state),
     }
 }
 
@@ -547,5 +582,137 @@ mod tests {
         }
         let unknown = gm_json::parse(r#"{"code":"future","message":"hi"}"#).unwrap();
         assert_eq!(error_from_value(&unknown), Error::Driver("hi".into()));
+    }
+
+    #[test]
+    fn error_codes_round_trip() {
+        // The wire carries `Error::Display` as `message`, so string variants
+        // keep their payload as a substring rather than byte-for-byte
+        // equality; `not_ready` is exact because device/state travel as fields.
+        let cases = [
+            (Error::NotFound("missing".into()), "not_found", "missing"),
+            (Error::Driver("boom".into()), "driver", "boom"),
+            (Error::Transport("io".into()), "transport", "io"),
+            (Error::Unsupported("nope".into()), "unsupported", "nope"),
+            (
+                Error::Capability("bad frame".into()),
+                "capability",
+                "bad frame",
+            ),
+            (
+                Error::NotReady {
+                    device: "acme panel".into(),
+                    state: "session not open".into(),
+                },
+                "not_ready",
+                "session not open",
+            ),
+            (
+                Error::AlreadyKnown("acme:0001".into()),
+                "already_known",
+                "acme:0001",
+            ),
+        ];
+        for (error, code, payload) in cases {
+            let value = error_value(&error);
+            assert_eq!(value.get("code").and_then(Value::as_str), Some(code));
+            let decoded = error_from_value(&value);
+            assert_eq!(
+                std::mem::discriminant(&decoded),
+                std::mem::discriminant(&error),
+                "variant for {code}"
+            );
+            assert!(
+                decoded.to_string().contains(payload),
+                "payload for {code}: {decoded}"
+            );
+            if let Error::NotReady { device, state } = error {
+                assert_eq!(
+                    decoded,
+                    Error::NotReady { device, state },
+                    "not_ready round trip"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn error_codes_decode_from_bare_messages() {
+        // Sidecars written against the bare {code, message} shape (including
+        // the Python example and older Rust builds) must still decode.
+        let cases = [
+            (
+                r#"{"code":"not_found","message":"m"}"#,
+                Error::NotFound("m".into()),
+            ),
+            (
+                r#"{"code":"driver","message":"m"}"#,
+                Error::Driver("m".into()),
+            ),
+            (
+                r#"{"code":"transport","message":"m"}"#,
+                Error::Transport("m".into()),
+            ),
+            (
+                r#"{"code":"unsupported","message":"m"}"#,
+                Error::Unsupported("m".into()),
+            ),
+            (
+                r#"{"code":"capability","message":"m"}"#,
+                Error::Capability("m".into()),
+            ),
+            (
+                r#"{"code":"already_known","message":"m"}"#,
+                Error::AlreadyKnown("m".into()),
+            ),
+            (
+                r#"{"code":"not_ready","message":"device acme panel is not ready (session not open)"}"#,
+                Error::NotReady {
+                    device: "acme panel".into(),
+                    state: "session not open".into(),
+                },
+            ),
+            (
+                r#"{"code":"protocol","message":"bad envelope"}"#,
+                Error::Driver("sidecar 协议错误: bad envelope".into()),
+            ),
+            (
+                r#"{"code":"future","message":"hi"}"#,
+                Error::Driver("hi".into()),
+            ),
+        ];
+        for (line, expected) in cases {
+            let value = gm_json::parse(line).unwrap();
+            assert_eq!(error_from_value(&value), expected, "decode {line}");
+        }
+    }
+
+    #[test]
+    fn not_ready_keeps_unstructured_messages() {
+        // A sidecar may send free-form text with no device/state; keep it as
+        // the state so the diagnostic is never dropped.
+        let value = gm_json::parse(r#"{"code":"not_ready","message":"设备尚未连接"}"#).unwrap();
+        let error = error_from_value(&value);
+        assert_eq!(
+            error,
+            Error::NotReady {
+                device: String::new(),
+                state: "设备尚未连接".into(),
+            }
+        );
+        assert!(error.to_string().contains("设备尚未连接"));
+
+        // Structured fields win over the message text when both are present.
+        let value = gm_json::parse(
+            r#"{"code":"not_ready","message":"ignored","device":"dev","state":"busy"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            error_from_value(&value),
+            Error::NotReady {
+                device: "dev".into(),
+                state: "busy".into(),
+            }
+        );
     }
 }

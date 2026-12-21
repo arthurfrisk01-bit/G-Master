@@ -8,7 +8,7 @@
 
 你可以自由复制、转载、改编、商用，唯一条件是**署名**：
 
-> 来源：G-Master，https://git.teacross.cc/cross/g-master （CC BY 4.0）
+> 来源：G-Master，https://github.com/arthurfrisk01-bit/G-Master （CC BY 4.0）
 
 ## 适用范围
 

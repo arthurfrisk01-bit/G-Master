@@ -39,7 +39,7 @@ ManifestDPIAware true
 !define APP_NAME "G-Master"
 !define APP_ID "cc.teacross.gmaster"
 !define APP_PUBLISHER "cross"
-!define APP_URL "https://git.teacross.cc/cross/g-master"
+!define APP_URL "https://github.com/arthurfrisk01-bit/G-Master"
 !define APP_EXE "g-master.exe"
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_ID}"
 !define AUTOSTART_TASK "G-Master Desktop"
@@ -56,7 +56,7 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "CompanyName" "${APP_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_NAME} 安装程序"
 VIAddVersionKey "FileVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "MIT OR Apache-2.0"
+VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
 
 !define MUI_ABORTWARNING
 !define MUI_ICON "${NSISDIR}\Contrib\Graphics\Icons\modern-install.ico"

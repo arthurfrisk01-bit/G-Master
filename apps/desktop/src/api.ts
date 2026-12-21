@@ -155,7 +155,7 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
   switch (command) {
     case "bootstrap":
       return {
-        version: "1.0.0-alpha",
+        version: "1.0.1",
         configPath: "C:\\Users\\you\\AppData\\Roaming\\g-master\\config.toml",
         pluginDirs: ["C:\\Users\\you\\AppData\\Roaming\\g-master\\plugins"],
         scenes: ["dashboard", "minimal", "clock", "compact", "dual", "pixel"],

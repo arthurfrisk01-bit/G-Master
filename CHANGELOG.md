@@ -2,6 +2,34 @@
 
 All notable changes to G-Master. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.0.1] - 2026-12-21
+
+V1 正式版。Windows 安装包完成真机复验，V1 的五条退出条件全部满足；仓库、CI 与发布
+渠道迁移到 GitHub。
+
+### Highlights
+
+- **渲染热路径**：`gm-render` 的矩形与圆角矩形填充改为按行直填，只在圆角区域计算
+  SDF。480×480 的 mock 渲染 + JPEG 编码从约 61 ms/帧降到约 8 ms/帧（`pixel`），
+  `dashboard` 从约 19 ms 降到约 13 ms；像素输出不变。
+- **Windows 真机复验完成（2026-12-21）**：安装、工作台交互、指标与预览、场景/设置
+  切换、推流启停全程无控制台弹窗、操作顺滑。
+- **sidecar 错误码**：`not_ready` 与 `already_known` 按协议文档 §6 往返映射，不再被
+  降级成 `Driver`。
+- **CLI 拆分**：`cooler-cli` 的 2,331 行 `main.rs` 拆成按子命令组织的模块，命令与
+  输出保持不变，仍然不依赖 clap。
+- **版本同步守卫**：新增 `scripts/check-versions.sh`，CI 与打包脚本校验 workspace、
+  随包插件清单和桌面端版本一致。
+- **仓库迁移**：移除 Forgejo 工作流与文档引用，CI 改用 GitHub Actions，issue/PR
+  模板与发布渠道迁移到 GitHub。
+
+### Known limits
+
+- 真机吞吐基准与 10 分钟连续推流的 24 fps 记录仍以真机实测为准；本版完成了渲染热路径
+  优化，但没有把 mock 基准当作真机承诺。
+- 插件沙箱/签名/权限声明、安装包代码签名、拖拽式布局编辑器、真机多设备并发仍未做。
+- 风扇 / 水泵 / RGB 不在 V1 范围。
+
 ## [1.0.0-alpha] - 2026-12-09
 
 首次公开发布。alpha 阶段：能用，但接口与配置格式仍可能变，真机覆盖两台设备。

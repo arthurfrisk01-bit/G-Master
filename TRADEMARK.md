@@ -5,7 +5,7 @@
 
 - 名称 **G-Master**（含大小写变体）与其中文名 **"G-Master 工作台"**；
 - 项目 Logo、图标（`apps/desktop/src-tauri/icons/`）与 README 里的视觉标识；
-- 站点 `git.teacross.cc/cross/g-master` 与官方发布渠道的身份。
+- 官方仓库 `https://github.com/arthurfrisk01-bit/G-Master` 与 GitHub Releases 发布渠道的身份。
 
 ## 你可以
 

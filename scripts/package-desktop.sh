@@ -17,6 +17,7 @@ cd "$(dirname "$0")/.."
 ROOT="$PWD"
 TOOLS="${GMASTER_TOOLS:-$ROOT/.tools}"
 TARGET="x86_64-pc-windows-msvc"
+./scripts/check-versions.sh
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
 DIST="${DIST:-$ROOT/dist}"
 STAGE="$DIST/G-Master-${VERSION}-windows-x64"

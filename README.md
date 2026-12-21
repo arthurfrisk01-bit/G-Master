@@ -9,7 +9,7 @@
 
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-dea584?logo=rust)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
-![Status](https://img.shields.io/badge/status-1.0.0--alpha-orange)
+![Status](https://img.shields.io/badge/status-1.0.1-brightgreen)
 
 </div>
 
@@ -38,7 +38,7 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 ## 能做什么
 
 - **Windows 桌面工作台**：装好就能用，不用管理员权限。概览、场景库、设备、设置四页，实时预览、真实指标、推流启停、开机自启都在一个窗口里。
-- **适用于Linux的命令行**：`cooler doctor` 自检、`cooler list` 找设备、`cooler runtime` 推流、`cooler studio` 出图。
+- **命令行（Linux / Windows）**：`cooler doctor` 自检、`cooler list` 找设备、`cooler runtime` 推流、`cooler studio` 出图。
 - **备用网页控制台**：`cooler web` 起一个页面，看预览和指标曲线、切场景切主题，接口是 JSON。
 - **指标读取与显示**：Windows 用系统自带接口，Linux 读 `/proc`、hwmon 和 `nvidia-smi`。读不到的传感器会老实标"不可用"，不编数。
 - **万物即插件生态**：主题包、场景包、驱动。驱动是独立进程，你想用什么语言写都行，它崩了也只影响那一台屏。
@@ -50,10 +50,11 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 
 ## 现在到哪了
 
-坦白说，时间精力和token都不太够用，所以算：**alpha**。能用，但接口和配置格式还会变。
+**V1.0.1 已发布。** 安装、桌面工作台、真机推流这条主链路已经走通；接口和配置格式仍可能在小版本里调整。
 
 真机验证过的两款 DeepCool 设备（SPARTACUS、ASSASSIN V VISION），都跑通了"设备识别 → 连续推流"。
-真机推流大约 13.6 fps，目标是 24 fps，瓶颈在渲染和编码上，正在优化。
+Windows 安装包已在真机复验：操作顺滑，全程没有控制台弹窗。
+渲染热路径已经重写，480×480 的 mock 渲染+编码从约 61 ms/帧降到约 8 ms/帧，为 24 fps 目标留出了余量。
 
 还没做的大饼：拖拽式布局编辑器、插件市场和沙箱、安装包代码签名、真机多设备并发。
 
@@ -61,12 +62,12 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 
 ## 装上跑跑
 
-Windows 用户从本仓库的 Git Release 下 `G-Master-<version>-Setup-x64.exe`，双击装，按用户安装，不需要管理员权限。同一页还有 Windows 绿色版和 Linux 包。
+Windows 用户从 [Releases](https://github.com/arthurfrisk01-bit/G-Master/releases) 下载 `G-Master-<version>-Setup-x64.exe`，双击装，按用户安装，不需要管理员权限。同一页还有 Windows 绿色版和 Linux 包。
 
 从源码跑需要 Rust 1.80+：
 
 ```bash
-git clone <仓库地址> g-master
+git clone https://github.com/arthurfrisk01-bit/G-Master.git g-master
 cd g-master
 
 cargo run -- doctor                     # 自检：配置、插件、渲染、指标、USB
@@ -128,7 +129,7 @@ cooler plugin new acme.panel --vid 0x2e3c --pid 0x0001
 
 1. **硬件风险自负。** 本程序会直接往 USB 设备里写数据。因使用本程序（包括第三方驱动插件）导致设备不可逆损坏、数据丢失、固件异常或保修失效，作者和贡献者概不负责。
 2. **不推荐的操作。** 不推荐刷固件，不推荐往设备发来源不明的命令，不推荐把控制台绑到 `0.0.0.0`（控制台没有鉴权）。接真机前请先退出厂商软件。
-3. **按现状提供。** 还在 alpha，不附带任何明示或暗示的担保，包括适销性和特定用途适用性。
+3. **按现状提供。** 不附带任何明示或暗示的担保，包括适销性和特定用途适用性。
 4. **与厂商无关。** 本项目与任何设备厂商无关，产品名和商标归各自所有者，详见 [NOTICE](NOTICE)。第三方驱动由它的作者负责。
 
 ## 许可

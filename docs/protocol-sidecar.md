@@ -194,6 +194,11 @@
 | `already_known` | `Error::AlreadyKnown` | 重复设备 |
 | `protocol` | `Error::Driver("sidecar 协议错误: …")` | 信封 / 版本问题 |
 
+错误对象至少包含 `code` 与 `message`。`not_ready` 可以额外带可选的
+`device` / `state` 字符串字段，让宿主无损还原 `Error::NotReady`；只发
+`code` + `message` 的旧 sidecar 仍按规范文本解析，未知 `code` 仍降级为
+`Error::Driver`。
+
 ## 7. 进程生命周期
 
 ```text
