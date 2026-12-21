@@ -1503,6 +1503,49 @@ confidence = "low"
     }
 
     #[test]
+    #[ignore = "requires network access to the public market"]
+    fn live_market_downloads_and_installs_a_windows_driver_package() {
+        let base = market_base().unwrap();
+        let detail = detail(
+            &base,
+            ResourceKind::Driver,
+            "deepcool.spartacus",
+            "1.1.0",
+            Some("windows-x64"),
+        )
+        .unwrap();
+        assert!(detail.compatible, "{:?}", detail.reason);
+
+        let temp = TempDir::new().unwrap();
+        let root = temp.path().join("plugins");
+        let community = Community::new();
+        let job = community.start_download(&base, &detail, &root).unwrap();
+        let started = std::time::Instant::now();
+        loop {
+            let current = community.job(&job.id).unwrap();
+            match current.status {
+                JobStatus::Ready => break,
+                JobStatus::Failed => panic!("download failed: {:?}", current.error),
+                _ if started.elapsed() > Duration::from_secs(60) => panic!("download timed out"),
+                _ => std::thread::sleep(Duration::from_millis(50)),
+            }
+        }
+        let result = community.install(&job.id, &root, true, false).unwrap();
+        assert_eq!(result.installed.id, "deepcool.spartacus");
+        assert_eq!(result.installed.version, "1.1.0");
+        assert!(root
+            .join("deepcool.spartacus/bin/deepcool-spartacus.exe")
+            .is_file());
+        let manifest =
+            gm_plugin::load_manifest(&root.join("deepcool.spartacus/plugin.toml")).unwrap();
+        assert_eq!(manifest.kind, gm_plugin::PluginKind::Driver);
+        assert_eq!(
+            manifest.driver.unwrap().executable.to_string_lossy(),
+            "bin/deepcool-spartacus.exe"
+        );
+    }
+
+    #[test]
     fn marketplace_url_validation_and_query() {
         let base = Url::parse("https://g-master.teacross.cc/v1/market").unwrap();
         let url = endpoint(&base, &["resources", "acme.x", "1.0.0"]).unwrap();

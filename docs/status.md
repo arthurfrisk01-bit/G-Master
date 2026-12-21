@@ -2,17 +2,18 @@
 
 > **这份文档回答三个问题：现在在哪、V1 要在哪、下一步做什么。**
 > 架构细节见 [architecture.md](architecture.md)，决策依据见 [decisions/](decisions/)，
-> 本版发行说明见 [release-notes-1.0.1.md](release-notes-1.0.1.md)。
+> 本版发行说明见 [release-notes-1.1.0.md](release-notes-1.1.0.md)。
 >
-> 版本：1.0.1 · 更新：2026-12-21 · 维护者：cross（人 + coding agent 协作）
+> 版本：1.1.0 · 更新：2026-12-21 · 维护者：cross（人 + coding agent 协作）
 >
 > **维护规则：每个里程碑状态变化、每次合并分支、每次发布，都要回来改这张表。**
 
 ## 1. 一句话现状
 
-2026-12-21：**V1 完成，发布 v1.0.1。** 五条 V1 退出条件全部成立；Windows 安装包完成
-真机复验（操作顺滑、无控制台弹窗），渲染热路径重写，sidecar 错误码与 CLI 维护性问题
-收尾，仓库、CI 与发布渠道迁移到 GitHub。
+2026-12-21：**发布 v1.1.0（预发布，社区市场版本）。** V1 完成于 v1.0.1；本版在
+v1.0.1 基础上接通公共市场客户端与市场目录，并加入公共市场服务端 v0.1 与三款预置驱动。
+五条 V1 退出条件仍然成立；Windows 安装包已随本版重新构建，社区页的真机安装级复验
+待完成。
 
 - 示例驱动与宿主彻底分离：`plugins/deepcool.spartacus/`、`plugins/deepcool.assassin-v/`
   随包但走同一套 sidecar 契约，`crates/` 零设备知识（V1 条件 1/2 ✅）；
@@ -37,20 +38,21 @@ V1 之后的主线回到社区设备接入和外设扩展，不再把发布本�
 
 | 项 | 值 | 复核方式 |
 |---|---|---|
-| 版本 | 1.0.1（tag `v1.0.1`；GitHub Releases 带安装包 + 绿色版 + Linux 包 + sha256） | `git tag -l`、GitHub Releases |
+| 版本 | 1.1.0（tag `v1.1.0`，预发布；GitHub Releases 带安装包 + 绿色版 + Linux 包 + sha256；`v1.0.1` 为上一个稳定版） | `git tag -l`、GitHub Releases |
 | main 头 | 以 `git log -1` 为准 | `git log --oneline -1` |
 | crate | 13 个 | `ls crates` |
 | 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/`（随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
 | Rust 代码量 | 约 2.6 万行（`crates/`、`plugins/`、`apps/desktop/src-tauri/src`） | `find crates plugins apps/desktop/src-tauri/src -name '*.rs' \| xargs wc -l` |
 | 测试 | 315 通过 / 0 失败；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
-| 桌面端测试 | 11 通过 / 0 失败（市场下载→校验→安装闭环、路径/摘要/清单校验、驱动确认、回滚保护） | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
+| 桌面端测试 | 11 通过 / 0 失败（市场下载→校验→安装闭环、路径/摘要/清单校验、驱动确认、回滚保护）；另有 1 个 `#[ignore]` 线上市场联调测试，已对生产目录验证过 Windows 驱动包的下载→校验→安装 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`、`cargo test … -- --ignored` |
 | 平台守卫 | `scripts/check-platform.sh` 零容忍：`crates/` 不得出现示例驱动名、不得依赖驱动插件、不得跟踪抓包/二进制 | 该脚本 |
 | 版本守卫 | `scripts/check-versions.sh`：workspace、随包插件清单、桌面端版本必须一致；CI 与打包脚本都会跑 | 该脚本 |
 | 文档 | 含本文、SOP、协议记录、release notes 与 ADR；文档入口见 [README.md](README.md) | `ls docs/*.md docs/decisions` |
 | 真机证据 | 2 台。① DeepCool SPARTACUS（L086）——289 帧抓包逐帧复核 + 2026-12-04 Windows 实物面板照片；插件化后 GUI/CLI 各跑通一次真机推流。② DeepCool ASSASSIN V VISION（H623，`3633:0033`）——官方 addon 反汇编 + 真机 900 帧连续推流，见 `plugins/deepcool.assassin-v/evidence/` 与 [protocol-h623.md](protocol-h623.md)。**Windows 安装包 2026-12-09 首次真机安装成功，2026-12-21 维护者完成复验**（条件 3 ✅） | [protocol-l086.md](protocol-l086.md)、release notes |
 | 分支 | 只有 `main` | `git branch -a` |
-| Windows 产物 | `dist/G-Master-1.0.1-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.0.1-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
-| Linux 产物 | `dist/g-master-1.0.1-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
+| Windows 产物 | `dist/G-Master-1.1.0-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.1.0-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
+| Linux 产物 | `dist/g-master-1.1.0-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
+| 社区市场 | 服务端 v0.1 已部署到 `g-master.teacross.cc`；公开目录预置 3 个驱动：`deepcool.spartacus`、`deepcool.assassin-v`（`windows-x64`）与 `acme.sidecar` 示例（`linux-x64`） | `GET https://g-master.teacross.cc/v1/market/resources` |
 | CI / 协作 | GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、桌面端类型检查与构建；issue/PR 模板在 `.github/`；`main` 已开启分支保护（要求 `check` 与 `desktop-ui`） | GitHub Actions、仓库分支保护设置 |
 
 ## 3. 里程碑现状
@@ -205,8 +207,9 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 3. **插件签名 / 沙箱 / 权限声明**与 `verified` 授予机制（P2，社区驱动前置）。
 4. **第三台设备**（社区，GitHub Issues 跟踪）——按 SOP 取证并新增协议文档与插件。
 5. **真机多设备并发**与 keepalive 1 s 实测（P2）。
-6. **社区目录真实内容与投稿闭环复验**——当前线上目录为空；需要至少一个主题走完
-   投稿 → 审核 → 客户端安装 → 本地可用的完整流程（客户端与安装器已实现）。
+6. **社区市场端到端复验**——公开目录已预置 3 个驱动；需要在 Windows 真机走完
+   安装新版工作台 → 社区页下载 → 校验 → 安装 → 设备识别的完整流程，并补一个主题
+   的投稿 → 审核 → 客户端安装闭环。
 ## 8. 仓库与协作约定
 
 - 仓库以 `https://github.com/arthurfrisk01-bit/G-Master` 为准，`main` 是唯一发布分支；
@@ -224,6 +227,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 | 日期 | 变化 |
 |---|---|
+| 2026-12-21 | **发布 v1.1.0（预发布，社区市场版本）**。桌面端新增社区浏览器与下载/校验/安装闭环；公共市场服务端 v0.1 上线；市场目录预置 `deepcool.spartacus`、`deepcool.assassin-v`（Windows x64）与 `acme.sidecar`（Linux x64）三个驱动包。该版本待 Windows 真机复验社区流程。 |
 | 2026-12-21 | **公共市场客户端接通**。桌面端新增“社区”页：目录浏览/搜索/分页、详情与预览、后台下载、包大小与 SHA-256 校验、清单/路径/类型本地校验、暂存与原子安装/回滚；驱动安装需确认且推流中不热替换；源可用 `GMASTER_MARKET_URL` 覆盖或禁用。`apps/desktop` 新增 11 个单元/联调测试（含本地 mock 市场的下载→校验→安装闭环）。 |
 | 2026-12-21 | **公共市场服务端 v0.1 上线**。部署到 `g-master.teacross.cc`：API `/v1/market`、网页 `/market`；nginx 反代 `127.0.0.1:18092`，systemd `gm-market` 自启，Let's Encrypt 证书已签发，公开健康检查与管理端鉴权已验。客户端 V3 社区页与安装闭环仍未接通。 |
 | 2026-12-21 | **公共市场服务端 v0.1 备好**。新增独立 workspace `services/market/`：目录/详情/下载/预览 API、发布者令牌投稿、人工审核与 yank、静态浏览/投稿/管理页、nginx/systemd/安装脚本；路由规划为 `g-master.teacross.cc/v1/market`（网页 `/market`）。契约与部署见 `docs/marketplace.md`。尚未生产部署，客户端社区页未接通。 |

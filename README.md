@@ -9,7 +9,7 @@
 
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-dea584?logo=rust)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
-![Status](https://img.shields.io/badge/status-1.0.1-brightgreen)
+![Status](https://img.shields.io/badge/status-1.1.0-orange)
 
 </div>
 
@@ -50,7 +50,7 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 
 ## 现在到哪了
 
-**V1.0.1 已发布。** 安装、桌面工作台、真机推流这条主链路已经走通；接口和配置格式仍可能在小版本里调整。
+**V1.1.0 已发布（预发布，社区市场版本）。** 安装、桌面工作台、真机推流这条主链路已经走通；接口和配置格式仍可能在小版本里调整。
 
 真机验证过的两款 DeepCool 设备（SPARTACUS、ASSASSIN V VISION），都跑通了"设备识别 → 连续推流"。
 Windows 安装包已在真机复验：操作顺滑，全程没有控制台弹窗。
