@@ -8,6 +8,7 @@
 
 mod autostart;
 mod commands;
+mod community;
 mod state;
 
 use tauri::Manager;
@@ -27,7 +28,12 @@ fn main() {
         .iter()
         .position(|arg| arg == "--page")
         .and_then(|index| args.get(index + 1))
-        .filter(|page| matches!(page.as_str(), "overview" | "scenes" | "devices" | "settings"))
+        .filter(|page| {
+            matches!(
+                page.as_str(),
+                "overview" | "scenes" | "devices" | "community" | "settings"
+            )
+        })
         .cloned();
 
     tauri::Builder::default()
@@ -72,6 +78,13 @@ fn main() {
             commands::runtime_logs,
             commands::set_autostart,
             commands::open_path,
+            commands::community_list,
+            commands::community_detail,
+            commands::community_preview,
+            commands::community_download,
+            commands::community_job,
+            commands::community_install,
+            commands::community_installed,
             commands::quit,
             commands::host_info,
             commands::win_minimize,

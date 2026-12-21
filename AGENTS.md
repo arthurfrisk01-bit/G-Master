@@ -31,6 +31,8 @@ services/market/deploy/package.sh                        # 打包 linux-x64 静�
 
 # 桌面端（独立 workspace，不在 cargo test --workspace 里）
 pnpm --dir apps/desktop install && pnpm --dir apps/desktop build
+cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml
+cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
 ## 规则
@@ -48,6 +50,8 @@ pnpm --dir apps/desktop install && pnpm --dir apps/desktop build
 - `gm-core` / `gm-render` 不碰操作系统、文件和 USB。
 - 宿主只通过 `gm-sidecar` 认识驱动，没有内置的真实驱动。附带示例和第三方插件走同一套契约（清单 + 可执行文件 + 协议 v1），不做特判。
 - `apps/desktop` 是独立的 Cargo workspace，`crates/` 不得依赖 Tauri 或 WebView。
+- 社区市场的网络请求、下载、校验与安装只放在 `apps/desktop/src-tauri/src/community.rs`；
+  前端只传资源标识，不直接访问远程 URL，CSP 保持只连 Tauri IPC。
 - `services/market` 是公共市场服务端的独立 workspace；服务端只做目录、下载、
   投稿与审核，不执行投稿代码，市场目录也不写任何设备型号知识。
 - `dist/`、`plugins/*/bin/`、`apps/desktop/{node_modules,dist,src-tauri/target}` 是构建产物，不要提交。

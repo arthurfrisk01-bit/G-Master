@@ -8,9 +8,17 @@ import {
   type RuntimeStatus,
   type Settings,
 } from "./api";
-import { renderDevices, renderOverview, renderScenes, renderSettings, type PageContext } from "./pages";
+import {
+  pollCommunity,
+  renderCommunity,
+  renderDevices,
+  renderOverview,
+  renderScenes,
+  renderSettings,
+  type PageContext,
+} from "./pages";
 
-export type Page = "overview" | "scenes" | "devices" | "settings";
+export type Page = "overview" | "scenes" | "devices" | "community" | "settings";
 
 export interface AppState {
   boot: Bootstrap;
@@ -35,6 +43,7 @@ const state: AppState = {
 const view = document.getElementById("view")!;
 const nav = document.getElementById("nav")!;
 const toastRoot = document.getElementById("toast-root")!;
+const scrollPositions: Partial<Record<Page, number>> = {};
 
 const context: PageContext = {
   state,
@@ -59,12 +68,13 @@ export function toast(message: string, kind: "info" | "error" = "info"): void {
 }
 
 function setPage(page: Page): void {
+  scrollPositions[state.page] = view.scrollTop;
   state.page = page;
   for (const button of nav.querySelectorAll<HTMLButtonElement>(".nav-item")) {
     button.classList.toggle("active", button.dataset.page === page);
   }
-  view.scrollTop = 0;
   render();
+  view.scrollTop = scrollPositions[page] ?? 0;
 }
 
 function render(): void {
@@ -83,6 +93,9 @@ function render(): void {
       break;
     case "devices":
       renderDevices(root, context);
+      break;
+    case "community":
+      renderCommunity(root, context);
       break;
     case "settings":
       renderSettings(root, context);
@@ -315,7 +328,12 @@ function wireChrome(): void {
   });
   window.addEventListener("keydown", (event) => {
     if (!event.ctrlKey || event.altKey || event.metaKey) return;
-    const page = ({ "1": "overview", "2": "scenes", "3": "devices", "4": "settings" } as Record<string, Page>)[event.key];
+    const page = (
+      { "1": "overview", "2": "scenes", "3": "devices", "4": "community", "5": "settings" } as Record<
+        string,
+        Page
+      >
+    )[event.key];
     if (page) {
       event.preventDefault();
       setPage(page);
@@ -421,6 +439,9 @@ async function main(): Promise<void> {
   window.setInterval(() => {
     if (!document.hidden) void pollLogs();
   }, 2000);
+  window.setInterval(() => {
+    if (!document.hidden) void pollCommunity(context);
+  }, 700);
   window.setInterval(() => {
     if (state.page === "overview" && !document.hidden) void refreshPreview();
   }, 1000);

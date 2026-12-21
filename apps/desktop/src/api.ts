@@ -44,6 +44,8 @@ export interface Bootstrap {
   version: string;
   configPath: string | null;
   pluginDirs: string[];
+  marketUrl: string | null;
+  marketPlatform: string | null;
   scenes: string[];
   themes: string[];
   settings: Settings;
@@ -82,6 +84,58 @@ export interface Metrics {
   netHistory: number[];
 }
 
+export type ResourceKind = "theme" | "scene" | "driver";
+
+export interface ResourceRef {
+  id: string;
+  version: string;
+  kind: ResourceKind;
+}
+
+export interface ResourceItem extends ResourceRef {
+  name: string;
+  publisher: string;
+  description: string;
+  apiVersion: number;
+  platforms: string[];
+  previewKey?: string;
+  packageSize: number;
+  sha256: string;
+  sourceUrl?: string;
+  license?: string;
+  changelog?: string;
+  publishedAt: string;
+  compatible: boolean;
+  reason?: string;
+}
+
+export interface ResourcePage {
+  items: ResourceItem[];
+  nextCursor?: string;
+}
+
+export type JobStatus = "downloading" | "verifying" | "ready" | "installing" | "installed" | "failed";
+
+export interface DownloadJob {
+  id: string;
+  resource: ResourceRef;
+  name: string;
+  status: JobStatus;
+  downloaded: number;
+  total: number;
+  error?: string;
+}
+
+export interface InstalledResource extends ResourceRef {
+  name: string;
+  dir: string;
+}
+
+export interface InstallResult {
+  installed: InstalledResource;
+  restartRequired: boolean;
+}
+
 type Invoke = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
 
 declare global {
@@ -110,6 +164,17 @@ export const api = {
   runtimeLogs: () => call<string[]>("runtime_logs"),
   setAutostart: (enabled: boolean) => call<boolean>("set_autostart", { enabled }),
   openPath: (kind: "config" | "plugins") => call<void>("open_path", { kind }),
+  communityList: (kind?: ResourceKind, query?: string, cursor?: string) =>
+    call<ResourcePage>("community_list", { kind, query, cursor }),
+  communityDetail: (kind: ResourceKind, id: string, version: string) =>
+    call<ResourceItem>("community_detail", { kind, id, version }),
+  communityPreview: (key: string) => call<string>("community_preview", { key }),
+  communityDownload: (kind: ResourceKind, id: string, version: string) =>
+    call<DownloadJob>("community_download", { kind, id, version }),
+  communityJob: (jobId: string) => call<DownloadJob>("community_job", { jobId }),
+  communityInstall: (jobId: string, confirmed: boolean) =>
+    call<InstallResult>("community_install", { jobId, confirmed }),
+  communityInstalled: () => call<InstalledResource[]>("community_installed"),
   quit: () => call<void>("quit"),
 };
 
@@ -158,6 +223,8 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
         version: "1.0.1",
         configPath: "C:\\Users\\you\\AppData\\Roaming\\g-master\\config.toml",
         pluginDirs: ["C:\\Users\\you\\AppData\\Roaming\\g-master\\plugins"],
+        marketUrl: "https://g-master.teacross.cc/v1/market（演示目录）",
+        marketPlatform: "windows-x64",
         scenes: ["dashboard", "minimal", "clock", "compact", "dual", "pixel"],
         themes: ["dark", "midnight"],
         settings: mockState.settings,
@@ -215,10 +282,81 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
     case "set_autostart":
       mockState.autostart = Boolean(args?.enabled);
       return mockState.autostart;
+    case "community_list": {
+      const kind = args?.kind as ResourceKind | undefined;
+      const query = String(args?.query ?? "").trim().toLowerCase();
+      let items = mockCommunity.filter(
+        (item) =>
+          (!kind || item.kind === kind) &&
+          (!query ||
+            item.name.toLowerCase().includes(query) ||
+            item.id.toLowerCase().includes(query) ||
+            item.description.toLowerCase().includes(query))
+      );
+      return { items } satisfies ResourcePage;
+    }
+    case "community_detail": {
+      const found = mockCommunity.find(
+        (item) => item.kind === args?.kind && item.id === args?.id && item.version === args?.version
+      );
+      if (!found) throw "演示目录中没有该资源";
+      return found;
+    }
+    case "community_preview":
+      throw "浏览器预览模式：演示目录不提供远程预览图";
+    case "community_download":
+      throw "浏览器预览模式不支持真实下载与安装（演示目录）";
+    case "community_installed":
+      return [] satisfies InstalledResource[];
     default:
       return null;
   }
 }
+
+const mockCommunity: ResourceItem[] = [
+  {
+    id: "demo.synthwave",
+    version: "1.0.0",
+    kind: "theme",
+    name: "Synthwave（演示）",
+    publisher: "G-Master 演示目录",
+    description: "浏览器预览模式下的演示条目，不代表真实社区资源。",
+    apiVersion: 1,
+    platforms: ["any"],
+    packageSize: 4821,
+    sha256: "0".repeat(64),
+    publishedAt: "2026-12-21T00:00:00Z",
+    compatible: true,
+  },
+  {
+    id: "demo.station",
+    version: "1.0.0",
+    kind: "scene",
+    name: "Station（演示）",
+    publisher: "G-Master 演示目录",
+    description: "浏览器预览模式下的演示场景，不提供下载。",
+    apiVersion: 1,
+    platforms: ["any"],
+    packageSize: 3910,
+    sha256: "0".repeat(64),
+    publishedAt: "2026-12-21T00:00:00Z",
+    compatible: true,
+  },
+  {
+    id: "demo.panel",
+    version: "1.0.0",
+    kind: "driver",
+    name: "Panel Driver（演示）",
+    publisher: "G-Master 演示目录",
+    description: "驱动会以当前用户身份运行第三方程序；演示条目不会真的下载。",
+    apiVersion: 1,
+    platforms: ["windows-x64", "linux-x64"],
+    packageSize: 12034,
+    sha256: "0".repeat(64),
+    publishedAt: "2026-12-21T00:00:00Z",
+    compatible: true,
+  },
+];
 
 function status(): RuntimeStatus {
   const elapsed = mockState.running ? (Date.now() - mockState.startedAt) / 1000 : 0;

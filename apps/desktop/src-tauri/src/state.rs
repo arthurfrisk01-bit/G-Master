@@ -15,6 +15,8 @@ use gm_config::Config;
 use gm_metrics::SystemProvider;
 use gm_render::{Catalog, Sample};
 
+use crate::community::Community;
+
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub const RUNTIME_TASK: &str = "G-Master Desktop";
 const LOG_CAPACITY: usize = 300;
@@ -263,6 +265,9 @@ pub struct AppState {
     pub config_path: Option<PathBuf>,
     pub plugin_dirs: Vec<PathBuf>,
     pub plugin_errors: Vec<String>,
+    pub community: Community,
+    pub market_url: Option<String>,
+    pub market_platform: Option<String>,
     /// Latest sample, refreshed once a second by [`spawn_sampler`].
     ///
     /// Reading metrics used to call `nvidia-smi` inline, which both blocked the
@@ -298,6 +303,9 @@ impl AppState {
                 .iter()
                 .map(|error| error.to_string())
                 .collect(),
+            community: Community::new(),
+            market_url: crate::community::market_source(),
+            market_platform: crate::community::platform_token(),
             sample,
             demo,
             runtime: Runtime::new(),
@@ -308,6 +316,26 @@ impl AppState {
             state.plugin_errors.push(format!("配置: {error}"));
         }
         state
+    }
+
+    /// Re-discover plugins after a community install. The driver registry is
+    /// rebuilt on every device scan anyway, so refreshing the content catalog
+    /// and diagnostics here is enough to make themes/scenes available.
+    pub fn reload_host(&mut self) {
+        let host = gm_host::Host::load_lenient(gm_host::HostOptions::default());
+        let plugin_dirs = host.plugin_dirs().to_vec();
+        let plugin_errors: Vec<String> = host
+            .plugin_errors
+            .iter()
+            .map(|error| error.to_string())
+            .collect();
+        let config_error = host.config_error.as_ref().map(|error| error.to_string());
+        self.catalog = host.catalog;
+        self.plugin_dirs = plugin_dirs;
+        self.plugin_errors = plugin_errors;
+        if let Some(error) = config_error {
+            self.plugin_errors.push(format!("配置: {error}"));
+        }
     }
 
     /// The latest cached sample: no OS calls, no locks held while sampling.
@@ -419,6 +447,8 @@ pub struct Bootstrap {
     pub version: String,
     pub config_path: Option<String>,
     pub plugin_dirs: Vec<String>,
+    pub market_url: Option<String>,
+    pub market_platform: Option<String>,
     pub scenes: Vec<String>,
     pub themes: Vec<String>,
     pub settings: Settings,

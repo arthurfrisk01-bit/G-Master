@@ -9,8 +9,13 @@ All notable changes to G-Master. Versions follow [Semantic Versioning](https://s
 - **公共市场服务端 v0.1**（`services/market/`，独立 workspace）：发布
   `https://g-master.teacross.cc/v1/market` 的目录/详情/下载/预览 API、发布者令牌
   投稿、人工审核与 yank，以及浏览 / 投稿 / 管理网页；nginx、systemd、安装与打包
-  脚本随附。契约与部署见 [docs/marketplace.md](docs/marketplace.md)。客户端 V3
-  社区页与下载/安装闭环尚未接通。
+  脚本随附。契约与部署见 [docs/marketplace.md](docs/marketplace.md)。
+- **公共市场客户端**（`apps/desktop/`）：新增“社区”页，支持主题/场景/驱动的目录
+  浏览、搜索、分页、详情与预览；Rust 侧后台下载并校验 `packageSize` / `sha256`，
+  重新解析清单核对 id/version/kind/apiVersion，拒绝越界路径与数据包中的可执行文件，
+  暂存校验通过后原子安装并保留失败回滚；驱动安装需用户确认，推流运行中不热替换。
+  默认连接 `https://g-master.teacross.cc/v1/market`，可用 `GMASTER_MARKET_URL`
+  覆盖或禁用。
 
 ## [1.0.1] - 2026-12-21
 

@@ -25,7 +25,11 @@
 - 渲染热路径：`fill_rect` / `fill_round_rect` 跳过直边 SDF。480×480 q82 的 mock 基准中
   `pixel` 的渲染+编码从约 61 ms/帧降到约 8 ms/帧，`dashboard` 从约 19 ms 降到约 13 ms；
   输出像素不变；
-- `cargo test --workspace` 315 通过 / 0 失败；`scripts/check-platform.sh` 通过。
+- `cargo test --workspace` 315 通过 / 0 失败；`scripts/check-platform.sh` 通过；
+- **公共市场客户端已接通**：社区页支持目录浏览、搜索、详情、预览、下载、SHA-256 校验
+  与安装到用户插件目录；驱动安装需用户确认、推流中不热替换驱动，主题/场景安装后
+  本地目录热刷新。服务端 `https://g-master.teacross.cc/v1/market` 已部署，客户端
+  默认连接它（`GMASTER_MARKET_URL` 可覆盖或禁用）。
 
 V1 之后的主线回到社区设备接入和外设扩展，不再把发布本身当门槛。
 
@@ -39,6 +43,7 @@ V1 之后的主线回到社区设备接入和外设扩展，不再把发布本�
 | 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/`（随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
 | Rust 代码量 | 约 2.6 万行（`crates/`、`plugins/`、`apps/desktop/src-tauri/src`） | `find crates plugins apps/desktop/src-tauri/src -name '*.rs' \| xargs wc -l` |
 | 测试 | 315 通过 / 0 失败；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
+| 桌面端测试 | 11 通过 / 0 失败（市场下载→校验→安装闭环、路径/摘要/清单校验、驱动确认、回滚保护） | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml` |
 | 平台守卫 | `scripts/check-platform.sh` 零容忍：`crates/` 不得出现示例驱动名、不得依赖驱动插件、不得跟踪抓包/二进制 | 该脚本 |
 | 版本守卫 | `scripts/check-versions.sh`：workspace、随包插件清单、桌面端版本必须一致；CI 与打包脚本都会跑 | 该脚本 |
 | 文档 | 含本文、SOP、协议记录、release notes 与 ADR；文档入口见 [README.md](README.md) | `ls docs/*.md docs/decisions` |
@@ -154,7 +159,20 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 - **2026-12-21 维护者完成本版真机复验**：安装、打开工作台、指标与预览、切页与设置、
   启停推流全程无控制台弹窗，操作顺滑；条件 3 闭合。
 
-### D. 公开发布之后：第三台设备与社区驱动
+### D. 公共市场客户端（2026-12-21 接通）
+
+- **社区页**：目录按主题/场景/驱动筛选，支持搜索、游标分页、详情、来源/版本/平台/
+  API 兼容性/包大小/摘要展示与预览图；无服务时显示错误与重试，不影响本地能力。
+- **下载与校验**：Rust 侧用后台任务下载到用户插件目录的 `.gm-staging/downloads/`，
+  校验 `packageSize` 与 `sha256`；前端只传资源标识，不接收任意 URL 或落盘路径。
+- **本地校验与安装**：重新解析 `plugin.toml` 核对 id/version/kind/apiVersion；拒绝
+  越界路径、反斜杠、符号链接/特殊文件、加密条目、大小写重名与主题/场景包里的可执行
+  文件；暂存校验通过后原子替换旧版本，失败恢复备份；驱动安装需确认且推流中禁止热替换。
+- **源配置**：默认 `https://g-master.teacross.cc/v1/market`，
+  `GMASTER_MARKET_URL` 可覆盖，设为空字符串表示禁用。浏览器 mock 目录标 `DEMO`，
+  下载/安装直接报错。
+
+### E. 公开发布之后：第三台设备与社区驱动
 
 第三台设备不作为 V1 门槛。公开后按 [SOP-add-device.md](SOP-add-device.md) 由社区补：
 取证 → `cooler plugin new` → 三级验证，每台产出一份 `docs/protocol-*.md` +
@@ -171,7 +189,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 | **P1** | 真机 10 分钟 24 fps 连续推流记录 | 渲染成本已降下来；还缺一份真机长稳数据 |
 | **P1** | Tauri 前端无自动化 UI 测试 | 仍只有 `tsc` + 构建 + 人工截图；关键交互靠手测 |
 | **P1** | 清单最高只能声明 `high`；"项目方授予 verified"没有机制 | 硬规则 1 的落地缺口（ADR 0014 已记） |
-| **P1** | 公共市场客户端尚未接通 | 服务端 v0.1 已部署到 `g-master.teacross.cc`（API `/v1/market`，网页 `/market`）；剩 V3 社区页与下载/安装闭环 |
+| ~~P1~~ | ~~公共市场客户端尚未接通~~ | ✅ 2026-12-21 接通：社区页、下载/校验、安装/回滚闭环；服务端 v0.1 已部署到 `g-master.teacross.cc`（API `/v1/market`，网页 `/market`） |
 | **P2** | 单设备自动挑选、keepalive 1 s 未实测 | 真机多设备阶段 |
 | **P2** | 插件无签名/沙箱/权限声明 | 对外接受社区驱动前的前置条件 |
 | **P2** | 控制台仍无鉴权（已有 Host/Origin 守卫，挡 rebinding 与跨站写入） | 对外暴露到非回环地址前必须加认证（见 `SECURITY.md`） |
@@ -181,16 +199,14 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 ## 7. 下一步（按顺序，含验收）
 
-1. **公共市场客户端接通**（P1）——服务端已部署到
-   `g-master.teacross.cc`（市场网页 `/market`，API `/v1/market`），按
-   [marketplace.md](marketplace.md) 定义接入 V3 社区页；
-   验收：主题从浏览到安装、投稿 → 审核 → 发布闭环可用，驱动安装前有明确确认。
-2. **真机 24 fps 长稳记录**（P1）——连续推流 10 分钟，记录实际 fps；验收：稳定 ≥24 fps，
+1. **真机 24 fps 长稳记录**（P1）——连续推流 10 分钟，记录实际 fps；验收：稳定 ≥24 fps，
    且与 1.0.1 的渲染基准对照。
-3. **桌面端 UI 自动化**（P1）——至少覆盖启动、切页、场景切换、启停推流的冒烟流程。
-4. **插件签名 / 沙箱 / 权限声明**与 `verified` 授予机制（P2，社区驱动前置）。
-5. **第三台设备**（社区，GitHub Issues 跟踪）——按 SOP 取证并新增协议文档与插件。
-6. **真机多设备并发**与 keepalive 1 s 实测（P2）。
+2. **桌面端 UI 自动化**（P1）——至少覆盖启动、切页、场景切换、启停推流的冒烟流程。
+3. **插件签名 / 沙箱 / 权限声明**与 `verified` 授予机制（P2，社区驱动前置）。
+4. **第三台设备**（社区，GitHub Issues 跟踪）——按 SOP 取证并新增协议文档与插件。
+5. **真机多设备并发**与 keepalive 1 s 实测（P2）。
+6. **社区目录真实内容与投稿闭环复验**——当前线上目录为空；需要至少一个主题走完
+   投稿 → 审核 → 客户端安装 → 本地可用的完整流程（客户端与安装器已实现）。
 ## 8. 仓库与协作约定
 
 - 仓库以 `https://github.com/arthurfrisk01-bit/G-Master` 为准，`main` 是唯一发布分支；
@@ -208,6 +224,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 | 日期 | 变化 |
 |---|---|
+| 2026-12-21 | **公共市场客户端接通**。桌面端新增“社区”页：目录浏览/搜索/分页、详情与预览、后台下载、包大小与 SHA-256 校验、清单/路径/类型本地校验、暂存与原子安装/回滚；驱动安装需确认且推流中不热替换；源可用 `GMASTER_MARKET_URL` 覆盖或禁用。`apps/desktop` 新增 11 个单元/联调测试（含本地 mock 市场的下载→校验→安装闭环）。 |
 | 2026-12-21 | **公共市场服务端 v0.1 上线**。部署到 `g-master.teacross.cc`：API `/v1/market`、网页 `/market`；nginx 反代 `127.0.0.1:18092`，systemd `gm-market` 自启，Let's Encrypt 证书已签发，公开健康检查与管理端鉴权已验。客户端 V3 社区页与安装闭环仍未接通。 |
 | 2026-12-21 | **公共市场服务端 v0.1 备好**。新增独立 workspace `services/market/`：目录/详情/下载/预览 API、发布者令牌投稿、人工审核与 yank、静态浏览/投稿/管理页、nginx/systemd/安装脚本；路由规划为 `g-master.teacross.cc/v1/market`（网页 `/market`）。契约与部署见 `docs/marketplace.md`。尚未生产部署，客户端社区页未接通。 |
 | 2026-12-21 | **V1 完成并发布 `v1.0.1`**。Windows 安装包真机复验通过（操作顺滑、无控制台弹窗）；`gm-render` 渲染热路径改为按行直填 + 圆角 SDF（mock `pixel` 61→8 ms）；sidecar 错误码修正；`cooler-cli` 拆成 16 个模块；新增版本同步守卫；仓库、CI、模板、发布渠道从 Forgejo 迁到 GitHub，并开启 `main` 分支保护（要求 `check` 与 `desktop-ui`）；删除 Forgejo 工作流、模板与旧站点链接 |

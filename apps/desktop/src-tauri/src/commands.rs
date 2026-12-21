@@ -12,6 +12,9 @@ use base64::Engine as _;
 use gm_render::{Size, Theme};
 use tauri::{State, Window};
 
+use crate::community::{
+    self, DownloadJob, InstallResult, InstalledResource, ResourceItem, ResourceKind, ResourcePage,
+};
 use crate::state::{lock, AppState, Bootstrap, Device, Metrics, Preview, RuntimeStatus, Settings, Shared};
 
 /// Run blocking work on the async runtime's blocking pool.
@@ -61,6 +64,14 @@ fn host_snapshot() -> (Vec<Device>, Vec<String>) {
     (devices, drivers)
 }
 
+/// Directory community packages are installed into: the first (user) plugin
+/// root. The bundled directory is read-only from the app's point of view.
+fn user_plugin_root(guard: &AppState) -> Result<PathBuf, String> {
+    gm_plugin::default_dir()
+        .or_else(|| guard.plugin_dirs.first().cloned())
+        .ok_or_else(|| "无法确定用户插件目录".to_string())
+}
+
 #[tauri::command]
 pub async fn bootstrap(state: State<'_, Shared>) -> Result<Bootstrap, String> {
     let shared = state.inner().clone();
@@ -78,6 +89,8 @@ pub async fn bootstrap(state: State<'_, Shared>) -> Result<Bootstrap, String> {
                 .iter()
                 .map(|p| p.display().to_string())
                 .collect(),
+            market_url: guard.market_url.clone(),
+            market_platform: guard.market_platform.clone(),
             scenes: guard
                 .catalog
                 .scene_names()
@@ -101,6 +114,145 @@ pub async fn bootstrap(state: State<'_, Shared>) -> Result<Bootstrap, String> {
             os: std::env::consts::OS.to_string(),
             arch: std::env::consts::ARCH.to_string(),
         })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_list(
+    state: State<'_, Shared>,
+    kind: Option<String>,
+    query: Option<String>,
+    cursor: Option<String>,
+) -> Result<ResourcePage, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let (platform, configured) = {
+            let guard = lock(&shared);
+            (guard.market_platform.clone(), guard.market_url.clone())
+        };
+        if configured.is_none() {
+            return Err("未配置社区源：请设置 GMASTER_MARKET_URL".to_string());
+        }
+        let base = community::market_base()?;
+        let kind = match kind.as_deref().filter(|value| !value.is_empty()) {
+            Some(value) => Some(
+                ResourceKind::parse(value)
+                    .ok_or_else(|| format!("未知资源类型：{value}"))?,
+            ),
+            None => None,
+        };
+        community::list(&base, kind, query.as_deref(), cursor.as_deref(), platform.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_detail(
+    state: State<'_, Shared>,
+    kind: String,
+    id: String,
+    version: String,
+) -> Result<ResourceItem, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let (platform, configured) = {
+            let guard = lock(&shared);
+            (guard.market_platform.clone(), guard.market_url.clone())
+        };
+        if configured.is_none() {
+            return Err("未配置社区源：请设置 GMASTER_MARKET_URL".to_string());
+        }
+        let kind = ResourceKind::parse(&kind).ok_or_else(|| format!("未知资源类型：{kind}"))?;
+        let base = community::market_base()?;
+        community::detail(&base, kind, &id, &version, platform.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_preview(key: String) -> Result<String, String> {
+    blocking(move || {
+        let base = community::market_base()?;
+        community::preview(&base, &key)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_download(
+    state: State<'_, Shared>,
+    kind: String,
+    id: String,
+    version: String,
+) -> Result<DownloadJob, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let kind = ResourceKind::parse(&kind).ok_or_else(|| format!("未知资源类型：{kind}"))?;
+        let (platform, community_handle, root) = {
+            let guard = lock(&shared);
+            if guard.market_url.is_none() {
+                return Err("未配置社区源：请设置 GMASTER_MARKET_URL".to_string());
+            }
+            (
+                guard.market_platform.clone(),
+                guard.community.clone(),
+                user_plugin_root(&guard)?,
+            )
+        };
+        let base = community::market_base()?;
+        let item = community::detail(&base, kind, &id, &version, platform.as_deref())?;
+        community_handle.start_download(&base, &item, &root)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_job(
+    state: State<'_, Shared>,
+    job_id: String,
+) -> Result<DownloadJob, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let guard = lock(&shared);
+        guard.community.job(&job_id)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_install(
+    state: State<'_, Shared>,
+    job_id: String,
+    confirmed: bool,
+) -> Result<InstallResult, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let (community_handle, root, running) = {
+            let mut guard = lock(&shared);
+            (
+                guard.community.clone(),
+                user_plugin_root(&guard)?,
+                guard.runtime.running(),
+            )
+        };
+        let result = community_handle.install(&job_id, &root, confirmed, running)?;
+        let mut guard = lock(&shared);
+        guard.reload_host();
+        Ok(result)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn community_installed(
+    state: State<'_, Shared>,
+) -> Result<Vec<InstalledResource>, String> {
+    let shared = state.inner().clone();
+    blocking(move || {
+        let guard = lock(&shared);
+        let root = user_plugin_root(&guard)?;
+        Ok(community::installed(&root))
     })
     .await
 }

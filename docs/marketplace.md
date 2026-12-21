@@ -3,8 +3,8 @@
 - 状态：服务端 v0.1 已部署，代码与部署文件在 `services/market/`；地址是
   `https://g-master.teacross.cc`，市场 API 在 `/v1/market`，网页在 `/market`；
   运行在深圳节点 `120.79.240.137`（本机 nginx → `127.0.0.1:18092`）。
-- 边界：这里是**公共服务器**的契约与运维说明。桌面端 V3 的“社区浏览器”页面、
-  Tauri 侧 HTTP 客户端与安装器尚未接入，接入时按本文第 5 节映射。
+- 边界：这里是**公共服务器**的契约与运维说明。桌面端“社区浏览器”页面、Tauri 侧
+  HTTP 客户端与安装器已接通，映射与行为见本文第 5 节。
 - 相关文档：[sidecar 协议](protocol-sidecar.md)、[桌面端](desktop.md)、
   [插件清单解析](../crates/gm-plugin/src/lib.rs)、[服务端 README](../services/market/README.md)。
 
@@ -256,6 +256,31 @@ POST /v1/market/submissions/{id}/withdraw
 5. 下载完成不自动改变正在推流的内容（与 V3 交互方向一致）。
 
 `compatible` / `reason` 只是展示辅助，不能替代客户端本地的 API、平台和文件校验。
+
+### 5.1 桌面端实现（2026-12-21 接通）
+
+- 代码位置：`apps/desktop/src-tauri/src/community.rs`（网络、下载任务、校验与安装）、
+  `apps/desktop/src-tauri/src/commands.rs`（`community_*` Tauri 命令）、
+  `apps/desktop/src/pages.ts` 的社区页与 `apps/desktop/src/api.ts` 的类型化桥接。
+- 社区源：默认 `https://g-master.teacross.cc/v1/market`；用环境变量
+  `GMASTER_MARKET_URL` 覆盖，设为空字符串表示禁用社区（界面明确提示，不退回演示成功）。
+  浏览器 mock 模式的目录标 `DEMO`，下载/安装直接报错，不伪造成功。
+- 方法映射：
+  - `community_list` → `GET /resources`，Rust 侧补 `platform` 与 `apiVersion=1`；
+  - `community_detail` → `GET /resources/{kind}/{id}/{version}`；
+  - `community_download` → 宿主先取详情，再下载到用户插件目录的
+    `.gm-staging/downloads/`，流式写入并校验 `packageSize` 与 `sha256`；
+  - `community_job` → 查询后台下载任务状态（下载中 / 校验中 / 可安装 / 失败）；
+  - `community_install` → 客户端本地校验与安装，返回 `installed` 与 `restartRequired`；
+  - `community_preview` → 仅接受 64 位十六进制 `previewKey`，由 Rust 取图后以 `data:` URL 交给前端；
+  - `community_installed` → 扫描用户插件目录，供页面显示“已安装”。
+- 本地校验：重新用 `gm_plugin::parse_manifest` 解析，核对 `id` / `version` / `kind` /
+  `apiVersion`；拒绝越界路径、反斜杠、绝对路径、符号链接/特殊文件、加密条目、大小写
+  重名与文件/目录冲突；主题/场景只允许数据文件白名单，驱动核对其 `executable` 在包内。
+- 安装：先解压到用户插件目录下的 `.gm-staging/` 暂存目录，全部校验通过后才原子替换
+  `<用户插件目录>/<id>/`；旧版本先移入备份，替换失败会恢复。安装主题/场景后刷新宿主
+  目录（无需重启），安装驱动前要求用户确认并拒绝在推流运行中替换。
+- 下载完成后用户仍需在详情页点击安装；安装不会自动改变当前场景或正在推流的内容。
 
 ## 6. 管理接口
 
