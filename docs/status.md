@@ -46,7 +46,7 @@ V1 之后的主线回到社区设备接入和外设扩展，不再把发布本�
 | 分支 | 只有 `main` | `git branch -a` |
 | Windows 产物 | `dist/G-Master-1.0.1-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.0.1-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
 | Linux 产物 | `dist/g-master-1.0.1-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
-| CI / 协作 | GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、桌面端类型检查与构建；issue/PR 模板在 `.github/` | GitHub Actions |
+| CI / 协作 | GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、桌面端类型检查与构建；issue/PR 模板在 `.github/`；`main` 已开启分支保护（要求 `check` 与 `desktop-ui`） | GitHub Actions、仓库分支保护设置 |
 
 ## 3. 里程碑现状
 
@@ -101,7 +101,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 | 2 | **驱动全部外部化**：示例驱动搬到 `plugins/`，宿主不再出现它的名字 | `grep -rliE 'spartacus\|l086\|deepcool\|0x3633' crates/` 为空 | ✅ 空；宿主无任何内置真实驱动（ADR 0014） |
 | 3 | **Windows 可用**：原生工作台 + 真实指标 + 安装包/登录自启，且**操作不卡、无控制台弹窗** | 安装包真机安装 + 一轮交互实测 | ✅ 2026-12-21 维护者真机复验完成 |
 | 4 | **可发布**：GitHub Releases 有 release（带产物），与 CHANGELOG、release notes 对应 | GitHub Releases 列表 | ✅ v1.0.1（安装包 + 绿色版 + Linux 包 + sha256） |
-| 5 | **可协作**：main 永远绿，改动经 CI 把关（默认直接提交 main，必要时短命分支），issue 记录真机取证任务 | GitHub Actions / issue 列表 | ✅ CI 覆盖 test、clippy、守卫与桌面构建；模板在 `.github/` |
+| 5 | **可协作**：main 永远绿，改动经 CI 把关（默认直接提交 main，必要时短命分支），issue 记录真机取证任务 | GitHub Actions / issue 列表 | ✅ CI 覆盖 test、clippy、守卫与桌面构建；模板在 `.github/`；`main` 已开启分支保护 |
 
 明确**不在 V1 内**：风扇/水泵/RGB、固件刷写、在线驱动市场、插件沙箱与签名、多语言 UI。
 
@@ -176,7 +176,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 | **P2** | 控制台仍无鉴权（已有 Host/Origin 守卫，挡 rebinding 与跨站写入） | 对外暴露到非回环地址前必须加认证（见 `SECURITY.md`） |
 | **P2** | 桌面端 CSP 已从 `null` 改为白名单策略 | 真机启动已确认界面、预览、IPC 正常；后续改动继续回归 |
 | **P2** | 第三台设备 / 第二种通信方案 | V1 之后由社区按 SOP 补 |
-| **P2** | GitHub `main` 分支保护尚未在仓库设置中开启 | CI 已在 push/PR 触发；开启保护需要仓库管理员设置或 API token |
+| ~~P2~~ | ~~GitHub `main` 分支保护尚未开启~~ | ✅ 1.0.1 迁移时开启：要求 `check` 与 `desktop-ui`，禁止 force push 与删除 |
 
 ## 7. 下一步（按顺序，含验收）
 
@@ -186,14 +186,13 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 3. **插件签名 / 沙箱 / 权限声明**与 `verified` 授予机制（P2，社区驱动前置）。
 4. **第三台设备**（社区，GitHub Issues 跟踪）——按 SOP 取证并新增协议文档与插件。
 5. **真机多设备并发**与 keepalive 1 s 实测（P2）。
-6. **GitHub 仓库设置**：为 `main` 开启分支保护（需要管理员权限）。
-
 ## 8. 仓库与协作约定
 
 - 仓库以 `https://github.com/arthurfrisk01-bit/G-Master` 为准，`main` 是唯一发布分支；
   旧的自托管站点（Forgejo / `git.teacross.cc`）已退役，不再作为发布或协作入口；
 - CI 运行在 GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、
-  桌面端类型检查与构建。push/PR 都会触发；
+  桌面端类型检查与构建。push/PR 都会触发；`main` 已开启分支保护，要求 `check` 与
+  `desktop-ui` 通过，禁止 force push 与删除；
 - issue / PR 模板在 `.github/`；真机取证任务用 issue 跟踪，结论写进
   `docs/protocol-<name>.md`，大文件不进仓库；
 - 发版：`Cargo.toml` → `CHANGELOG` → `release-notes` → `scripts/package.sh` →
@@ -204,7 +203,7 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 | 日期 | 变化 |
 |---|---|
-| 2026-12-21 | **V1 完成并发布 `v1.0.1`**。Windows 安装包真机复验通过（操作顺滑、无控制台弹窗）；`gm-render` 渲染热路径改为按行直填 + 圆角 SDF（mock `pixel` 61→8 ms）；sidecar 错误码修正；`cooler-cli` 拆成 16 个模块；新增版本同步守卫；仓库、CI、模板、发布渠道从 Forgejo 迁到 GitHub；删除 Forgejo 工作流、模板与旧站点链接 |
+| 2026-12-21 | **V1 完成并发布 `v1.0.1`**。Windows 安装包真机复验通过（操作顺滑、无控制台弹窗）；`gm-render` 渲染热路径改为按行直填 + 圆角 SDF（mock `pixel` 61→8 ms）；sidecar 错误码修正；`cooler-cli` 拆成 16 个模块；新增版本同步守卫；仓库、CI、模板、发布渠道从 Forgejo 迁到 GitHub，并开启 `main` 分支保护（要求 `check` 与 `desktop-ui`）；删除 Forgejo 工作流、模板与旧站点链接 |
 | 2026-12-09 | **首次公开发布 `v1.0.0-alpha`**。公开前完成：仓库整理（`NOTICE` / `CONTRIBUTING`（DCO，无 CLA）/ `SECURITY` / `TRADEMARK`）、`cooler web` 的 Host/Origin 守卫、桌面端 CSP 白名单、证据日志与文档脱敏；许可证定为 `GPL-3.0-or-later` + GPLv3 §7(b) 署名条款，文档 CC BY 4.0，驱动骨架 MIT-0。历史重写为单条提交，本版即首个公开提交。同批删掉旧 Win32 工作台（`cooler gui`，约 4.9k 行）与取证期的一次性脚本、未引用素材 |
 
 ### 2026-12-09 之前（开发期，未公开）
