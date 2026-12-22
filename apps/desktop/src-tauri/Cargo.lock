@@ -1306,18 +1306,18 @@ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
 
 [[package]]
 name = "gm-config"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "gm-render",
 ]
 
 [[package]]
 name = "gm-core"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "gm-desktop"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64 0.22.1",
  "gm-config",
@@ -1340,7 +1340,7 @@ dependencies = [
 
 [[package]]
 name = "gm-host"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "gm-config",
  "gm-core",
@@ -1352,11 +1352,11 @@ dependencies = [
 
 [[package]]
 name = "gm-json"
-version = "1.1.0"
+version = "1.2.0"
 
 [[package]]
 name = "gm-metrics"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "gm-json",
  "gm-render",
@@ -1365,14 +1365,14 @@ dependencies = [
 
 [[package]]
 name = "gm-plugin"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "gm-render",
 ]
 
 [[package]]
 name = "gm-render"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "font8x8",
  "jpeg-encoder",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "gm-sidecar"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "gm-core",
  "gm-json",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "gm-usb"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "nusb",
 ]

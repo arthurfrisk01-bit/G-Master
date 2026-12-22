@@ -11,7 +11,7 @@ G-Master 的文档都在这里。先看下面这张表，再进具体文件。
 | **接一台新设备**：取证 → 生成插件 → 三级验证 → 评审（v1.0） | [SOP-add-device.md](SOP-add-device.md) |
 | **写驱动插件**：sidecar 协议 v1、错误码、参考实现 | [protocol-sidecar.md](protocol-sidecar.md) |
 | **查某个决定为什么这么做**：ADR | [decisions/](decisions/) |
-| **看版本改了什么**：本版功能、真机证据与已知限制 | [release-notes-1.0.1.md](release-notes-1.0.1.md) |
+| **看版本改了什么**：本版功能、真机证据与已知限制 | [release-notes-1.2.0.md](release-notes-1.2.0.md) |
 | **看示例配置与插件**：主题、场景、驱动三种 | [examples/](examples/) |
 
 ## 面向 coding agent

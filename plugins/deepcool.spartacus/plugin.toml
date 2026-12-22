@@ -8,7 +8,7 @@
 # Windows 发行包里的清单由 package.sh 改写为 bin/deepcool-spartacus.exe。
 id = "deepcool.spartacus"
 name = "DeepCool SPARTACUS"
-version = "1.1.0"
+version = "1.2.0"
 kind = "driver"
 api_version = 1
 description = "DeepCool SPARTACUS 480x480 屏（L086 协议，真机抓包验证）"

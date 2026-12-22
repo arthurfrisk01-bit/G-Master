@@ -2,6 +2,50 @@
 
 All notable changes to G-Master. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-22
+
+### Added
+
+- **V3 桌面工作台**：`系统状态` 页展示 CPU / GPU / 内存、性能趋势、设备匹配与推流状态；
+  `硬件配置` 页支持按设备独立保存场景、主题、帧率与 JPEG 画质，并可先本地预览再应用；
+  `全局设置` 页保留画质、深色模式、登录自启、目录与运行时日志。
+- **独立设备配置**：以序列号（缺失时用 USB 端口路径）的哈希作为设备标识，配置保存在
+  `<配置目录>/devices/<key>.toml`，不会因为同一型号多台设备而串配置。
+- **自动推流与重试**：工作台启动后自动尝试推流，运行时异常退出约 5 秒后重试；手动停止后
+  本次会话保持停止。安装 / 更新驱动前自动暂停推流，完成后按用户意图恢复。
+- **Windows 温度采集**：支持 AMD ADL PMLog、LibreHardwareMonitor / OpenHardwareMonitor
+  的 WMI 数据源，以及可选的本地传感器 TCP feed。缺少读数时如实显示不可用，不再用
+  GPU 温度冒充 CPU 温度，也不把 ACPI 热区当作 CPU 温度。
+- **独立 CPU 采集脚本**：`docs/Start-CpuSensor.ps1`（需手动安装签名版 PawnIO）下载并
+  校验 LibreHardwareMonitor，通过当前会话共享内存提供 CPU 温度；G-Master 不会自动安装
+  内核驱动。
+- **TCOMAS CF500（FLW 星珀）驱动插件**：走同一套 sidecar 契约，协议与能力来自真机抓包
+  和官方应用逆向；当前 `confidence = "medium"`、`unverified = true`，真机回归待补跑。
+- **CLI**：`cooler runtime --device-path` 可指定单个物理端口；目标帧率受设备上报上限约束；
+  进度行在帧提交后输出，避免渲染阻塞时提前刷屏。
+- **验证脚本**：`scripts/check-windows-gnu.ps1` 在 Windows GNU 宿主工具链下跑市场 / 桌面
+  测试、Clippy 和前端内嵌校验。
+
+### Changed
+
+- **配置写入更安全**：每次保存使用独立临时文件，写入失败不再删除最后一份可用的配置；
+  Windows 上替换失败也不会先删掉旧配置。
+- **安装包**：不再按进程名 `taskkill` 无关的 `g-master.exe` / `cooler.exe`，改为检测目标
+  安装目录中的文件是否被占用；卸载同样先提示退出应用。可选复制 `WebView2Loader.dll`。
+- **预览**：工作台预览改为 JPEG 并支持画质参数，避免 PNG 编码开销；切换场景 / 主题时丢弃
+  过期的异步预览结果。
+- **运行时查找**：桌面端只使用安装目录配套的 `cooler` 或显式 `GMASTER_CLI`，不再从 `PATH`
+  自动回退到未知二进制。
+- **绿色版打包**：Windows 绿色版改用 Python `zipfile` 生成并自检，避免依赖 tar 的 Windows
+  路径与权限行为。
+
+### Known limits
+
+- 交接记录中的 Windows 真机验证覆盖单台设备 150 帧推流与工作台启停；多台设备并行、在线
+  换驱动全流程、全新系统安装尚未实测。
+- 独立 CPU 采集需要用户手动安装 PawnIO 并保持采集窗口运行；重新登录后需再次启动。
+- TCOMAS CF500 插件尚未在真机回归，本版不把它当作已验证设备。
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

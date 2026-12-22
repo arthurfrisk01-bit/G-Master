@@ -9,7 +9,7 @@
 
 ![Rust](https://img.shields.io/badge/Rust-1.80%2B-dea584?logo=rust)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
-![Status](https://img.shields.io/badge/status-1.1.0-orange)
+![Status](https://img.shields.io/badge/status-1.2.0-orange)
 
 </div>
 
@@ -37,26 +37,26 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 
 ## 能做什么
 
-- **Windows 桌面工作台**：装好就能用，不用管理员权限。概览、场景库、设备、设置四页，实时预览、真实指标、推流启停、开机自启都在一个窗口里。
+- **Windows 桌面工作台**：装好就能用，不用管理员权限。系统状态、硬件配置、社区浏览器、全局设置四页；按设备独立保存屏幕设置，启动后自动尝试推流并在异常退出后重试，实时预览、真实指标、推流启停、开机自启都在一个窗口里。
 - **命令行（Linux / Windows）**：`cooler doctor` 自检、`cooler list` 找设备、`cooler runtime` 推流、`cooler studio` 出图。
 - **备用网页控制台**：`cooler web` 起一个页面，看预览和指标曲线、切场景切主题，接口是 JSON。
-- **指标读取与显示**：Windows 用系统自带接口，Linux 读 `/proc`、hwmon 和 `nvidia-smi`。读不到的传感器会老实标"不可用"，不编数。
+- **指标读取与显示**：Windows 用系统自带接口，并可从 AMD ADL、LibreHardwareMonitor / OpenHardwareMonitor 的 WMI 数据源或可选的本地采集进程读取温度；Linux 读 `/proc`、hwmon 和 `nvidia-smi`。读不到的传感器会老实标"不可用"，不编数。
 - **万物即插件生态**：主题包、场景包、驱动。驱动是独立进程，你想用什么语言写都行，它崩了也只影响那一台屏。
 
 <p align="center">
-  <img src="docs/images/desktop-overview.png" width="49%" alt="工作台 · 概览：面板预览与实时指标" />
-  <img src="docs/images/desktop-scenes.png" width="49%" alt="工作台 · 场景库：选中即切换" />
+  <img src="docs/images/desktop-overview.png" width="49%" alt="工作台 · 系统状态：面板预览与实时指标" />
+  <img src="docs/images/desktop-scenes.png" width="49%" alt="工作台 · 硬件配置：选中即切换" />
 </p>
 
 ## 现在到哪了
 
-**V1.1.0 已发布（预发布，社区市场版本）。** 安装、桌面工作台、真机推流这条主链路已经走通；接口和配置格式仍可能在小版本里调整。
+**V1.2.0 已发布（V3 桌面工作台）。** 在 1.1.0 社区市场版本基础上重做工作台：系统状态、硬件配置、社区浏览器与全局设置；按设备独立保存设置；启动后自动推流并重试；驱动安装前暂停、完成后恢复；Windows 温度可从 ADL / WMI / 可选本机采集进程读取。
 
-真机验证过的两款 DeepCool 设备（SPARTACUS、ASSASSIN V VISION），都跑通了"设备识别 → 连续推流"。
+真机验证过的两款 DeepCool 设备（SPARTACUS、ASSASSIN V VISION），都跑通了"设备识别 → 连续推流"；另随包提供 TCOMAS CF500 插件，但尚未在真机回归。
 Windows 安装包已在真机复验：操作顺滑，全程没有控制台弹窗。
 渲染热路径已经重写，480×480 的 mock 渲染+编码从约 61 ms/帧降到约 8 ms/帧，为 24 fps 目标留出了余量。
 
-还没做的大饼：拖拽式布局编辑器、插件市场沙箱与签名、安装包代码签名、真机多设备并发。
+还没做或尚未真机复验：拖拽式布局编辑器、插件市场沙箱与签名、安装包代码签名、多台设备并行、在线换驱动全流程和全新系统安装。
 公共市场（服务端目录/下载/投稿/审核 + 桌面端社区浏览器、校验与安装）已上线：
 <https://g-master.teacross.cc/market>；代码与部署文件在
 [services/market](services/market/)，契约与运维见 [docs/marketplace.md](docs/marketplace.md)。

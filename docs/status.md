@@ -2,21 +2,22 @@
 
 > **这份文档回答三个问题：现在在哪、V1 要在哪、下一步做什么。**
 > 架构细节见 [architecture.md](architecture.md)，决策依据见 [decisions/](decisions/)，
-> 本版发行说明见 [release-notes-1.1.0.md](release-notes-1.1.0.md)。
+> 本版发行说明见 [release-notes-1.2.0.md](release-notes-1.2.0.md)。
 >
-> 版本：1.1.0 · 更新：2026-12-21 · 维护者：cross（人 + coding agent 协作）
+> 版本：1.2.0 · 更新：2026-12-22 · 维护者：cross（人 + coding agent 协作）
 >
 > **维护规则：每个里程碑状态变化、每次合并分支、每次发布，都要回来改这张表。**
 
 ## 1. 一句话现状
 
-2026-12-21：**发布 v1.1.0（预发布，社区市场版本）。** V1 完成于 v1.0.1；本版在
-v1.0.1 基础上接通公共市场客户端与市场目录，并加入公共市场服务端 v0.1 与三款预置驱动。
-五条 V1 退出条件仍然成立；Windows 安装包已随本版重新构建，社区页的真机安装级复验
-待完成。
+2026-12-22：**发布 v1.2.0（V3 桌面工作台）。** 在 v1.1.0（社区市场预发布）基础上
+重做桌面工作台（系统状态 / 硬件配置 / 社区浏览器 / 全局设置）、按设备独立配置、启动后
+自动推流与异常重试、驱动安装前暂停与完成后恢复、Windows 温度采集；随包新增
+TCOMAS CF500 驱动插件。五条 V1 退出条件仍然成立；Windows 真机交接验证覆盖单台设备
+150 帧推流与工作台启停，多设备并行、在线换驱动全流程和全新系统安装尚未实测。
 
-- 示例驱动与宿主彻底分离：`plugins/deepcool.spartacus/`、`plugins/deepcool.assassin-v/`
-  随包但走同一套 sidecar 契约，`crates/` 零设备知识（V1 条件 1/2 ✅）；
+- 示例驱动与宿主彻底分离：`plugins/deepcool.spartacus/`、`plugins/deepcool.assassin-v/`、
+  `plugins/tcomas.cf500/` 随包但走同一套 sidecar 契约，`crates/` 零设备知识（V1 条件 1/2 ✅）；
 - Windows 真机复验（2026-12-21，维护者）：安装 → 工作台 → 指标/预览 → 切页与设置 →
   启停推流，全程无控制台弹窗、操作顺滑（V1 条件 3 ✅）；
 - GitHub Releases 发布 v1.0.1（安装包、绿色版、Linux 包与 sha256），对应 CHANGELOG 与
@@ -38,20 +39,20 @@ V1 之后的主线回到社区设备接入和外设扩展，不再把发布本�
 
 | 项 | 值 | 复核方式 |
 |---|---|---|
-| 版本 | 1.1.0（tag `v1.1.0`，预发布；GitHub Releases 带安装包 + 绿色版 + Linux 包 + sha256；`v1.0.1` 为上一个稳定版） | `git tag -l`、GitHub Releases |
+| 版本 | 1.2.0（tag `v1.2.0`；GitHub Releases 带安装包 + 绿色版 + Linux 包 + sha256；`v1.1.0` 为社区市场预发布，`v1.0.1` 为上一个正式版） | `git tag -l`、GitHub Releases |
 | main 头 | 以 `git log -1` 为准 | `git log --oneline -1` |
 | crate | 13 个 | `ls crates` |
-| 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/`（随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
+| 插件 | `plugins/deepcool.spartacus/` + `plugins/deepcool.assassin-v/` + `plugins/tcomas.cf500/`（随发行包附带、workspace 成员）+ 3 个文档示例 | `ls plugins docs/examples/plugins` |
 | Rust 代码量 | 约 2.6 万行（`crates/`、`plugins/`、`apps/desktop/src-tauri/src`） | `find crates plugins apps/desktop/src-tauri/src -name '*.rs' \| xargs wc -l` |
-| 测试 | 315 通过 / 0 失败；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
-| 桌面端测试 | 11 通过 / 0 失败（市场下载→校验→安装闭环、路径/摘要/清单校验、驱动确认、回滚保护）；另有 1 个 `#[ignore]` 线上市场联调测试，已对生产目录验证过 Windows 驱动包的下载→校验→安装 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`、`cargo test … -- --ignored` |
+| 测试 | 333 通过 / 0 失败；`clippy -D warnings` 在 Linux 与 `x86_64-pc-windows-gnu` 两个目标上干净 | `cargo test --workspace`、`cargo clippy …` |
+| 桌面端测试 | 13 通过 / 0 失败（市场下载→校验→安装闭环、路径/摘要/清单校验、驱动确认、回滚保护、独立设备配置与推流重试）；另有 1 个 `#[ignore]` 线上市场联调测试 | `cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml`、`cargo test … -- --ignored` |
 | 平台守卫 | `scripts/check-platform.sh` 零容忍：`crates/` 不得出现示例驱动名、不得依赖驱动插件、不得跟踪抓包/二进制 | 该脚本 |
 | 版本守卫 | `scripts/check-versions.sh`：workspace、随包插件清单、桌面端版本必须一致；CI 与打包脚本都会跑 | 该脚本 |
 | 文档 | 含本文、SOP、协议记录、release notes 与 ADR；文档入口见 [README.md](README.md) | `ls docs/*.md docs/decisions` |
-| 真机证据 | 2 台。① DeepCool SPARTACUS（L086）——289 帧抓包逐帧复核 + 2026-12-04 Windows 实物面板照片；插件化后 GUI/CLI 各跑通一次真机推流。② DeepCool ASSASSIN V VISION（H623，`3633:0033`）——官方 addon 反汇编 + 真机 900 帧连续推流，见 `plugins/deepcool.assassin-v/evidence/` 与 [protocol-h623.md](protocol-h623.md)。**Windows 安装包 2026-12-09 首次真机安装成功，2026-12-21 维护者完成复验**（条件 3 ✅） | [protocol-l086.md](protocol-l086.md)、release notes |
+| 真机证据 | 2 台。① DeepCool SPARTACUS（L086）——289 帧抓包逐帧复核 + 2026-12-04 Windows 实物面板照片；插件化后 GUI/CLI 各跑通一次真机推流。② DeepCool ASSASSIN V VISION（H623，`3633:0033`）——官方 addon 反汇编 + 真机 900 帧连续推流，见 `plugins/deepcool.assassin-v/evidence/` 与 [protocol-h623.md](protocol-h623.md)。**Windows 安装包 2026-12-09 首次真机安装成功，2026-12-21 维护者完成复验**（条件 3 ✅）。TCOMAS CF500（`1A2C:1529`）只有真机抓包与内存假设备自检，插件标注 `unverified = true`，真机回归未完成 | [protocol-l086.md](protocol-l086.md)、release notes |
 | 分支 | 只有 `main` | `git branch -a` |
-| Windows 产物 | `dist/G-Master-1.1.0-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.1.0-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
-| Linux 产物 | `dist/g-master-1.1.0-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
+| Windows 产物 | `dist/G-Master-1.2.0-Setup-x64.exe`（含 WebView2 引导器）、`G-Master-1.2.0-windows-x64.zip` 与 sha256，由 `scripts/package-desktop.sh` 在 Linux 上交叉构建；脚本断言 GUI 里嵌了 Vite 入口，防止再发 dev 构建 | 脚本 + `file` 识别为 NSIS |
+| Linux 产物 | `dist/g-master-1.2.0-x86_64-unknown-linux-gnu.tar.gz` 与 sha256 | `scripts/package.sh` |
 | 社区市场 | 服务端 v0.1 已部署到 `g-master.teacross.cc`；公开目录预置 3 个驱动：`deepcool.spartacus`、`deepcool.assassin-v`（`windows-x64`）与 `acme.sidecar` 示例（`linux-x64`） | `GET https://g-master.teacross.cc/v1/market/resources` |
 | CI / 协作 | GitHub Actions：test、clippy（Linux + Windows 目标）、平台守卫、版本同步、桌面端类型检查与构建；issue/PR 模板在 `.github/`；`main` 已开启分支保护（要求 `check` 与 `desktop-ui`） | GitHub Actions、仓库分支保护设置 |
 
@@ -227,6 +228,8 @@ V1 = **"第三方设备能自己接进来，用户能装上就用"**。五条全
 
 | 日期 | 变化 |
 |---|---|
+| 2026-12-22 | **发布 v1.2.0（V3 桌面工作台）**。桌面端重做为系统状态 / 硬件配置 / 社区浏览器 / 全局设置，按设备保存独立配置，启动后自动推流并在异常退出后重试，驱动安装前后暂停与恢复推流；Windows 温度支持 ADL PMLog、LHM/OHM WMI 与可选本机采集进程；配置写入更安全，安装 / 卸载不再按进程名强杀。交接记录覆盖单台设备 150 帧推流与工作台启停，多设备并行与全新系统安装待补测。 |
+| 2026-12-22 | **随包新增 TCOMAS CF500（FLW 星珀）驱动插件**。仅 Windows，协议来自真机抓包与官方应用逆向；当前 `confidence = "medium"`、`unverified = true`，真机回归待补。 |
 | 2026-12-21 | **发布 v1.1.0（预发布，社区市场版本）**。桌面端新增社区浏览器与下载/校验/安装闭环；公共市场服务端 v0.1 上线；市场目录预置 `deepcool.spartacus`、`deepcool.assassin-v`（Windows x64）与 `acme.sidecar`（Linux x64）三个驱动包。该版本待 Windows 真机复验社区流程。 |
 | 2026-12-21 | **公共市场客户端接通**。桌面端新增“社区”页：目录浏览/搜索/分页、详情与预览、后台下载、包大小与 SHA-256 校验、清单/路径/类型本地校验、暂存与原子安装/回滚；驱动安装需确认且推流中不热替换；源可用 `GMASTER_MARKET_URL` 覆盖或禁用。`apps/desktop` 新增 11 个单元/联调测试（含本地 mock 市场的下载→校验→安装闭环）。 |
 | 2026-12-21 | **公共市场服务端 v0.1 上线**。部署到 `g-master.teacross.cc`：API `/v1/market`、网页 `/market`；nginx 反代 `127.0.0.1:18092`，systemd `gm-market` 自启，Let's Encrypt 证书已签发，公开健康检查与管理端鉴权已验。客户端 V3 社区页与安装闭环仍未接通。 |
