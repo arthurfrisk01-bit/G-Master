@@ -143,11 +143,12 @@ cargo run -- web --port 8080     # 换端口，等价于改配置 [web] bind
 桌面端是 **Tauri 工作台**（`apps/desktop/`），用 Windows 安装包装好即用，详见
 [desktop.md](desktop.md)。
 
-![工作台 · 概览](images/desktop-overview.png)
+![工作台 · 系统状态](images/desktop-overview.png)
 
 <p align="center">
-  <img src="images/desktop-scenes.png" width="49%" alt="工作台 · 场景库" />
-  <img src="images/desktop-settings.png" width="49%" alt="工作台 · 设置" />
+  <img src="images/desktop-hardware.png" width="49%" alt="工作台 · 硬件配置" />
+  <img src="images/desktop-community.png" width="49%" alt="工作台 · 社区浏览器" />
+  <img src="images/desktop-settings.png" width="49%" alt="工作台 · 全局设置" />
 </p>
 
 ## 插件

@@ -45,7 +45,7 @@ G-Master 接手"管理一块小屏"这件事，把它拆成三层：
 
 <p align="center">
   <img src="docs/images/desktop-overview.png" width="49%" alt="工作台 · 系统状态：面板预览与实时指标" />
-  <img src="docs/images/desktop-scenes.png" width="49%" alt="工作台 · 硬件配置：选中即切换" />
+  <img src="docs/images/desktop-hardware.png" width="49%" alt="工作台 · 硬件配置：选中即切换" />
 </p>
 
 ## 现在到哪了
