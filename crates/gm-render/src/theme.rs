@@ -58,6 +58,10 @@ impl Theme {
         theme.background_bottom = Rgba::hex(0x0b1119);
         theme.panel = Rgba::hex(0x0f141c);
         theme.panel_border = Rgba::hex(0x1d2633);
+        theme.accent = Rgba::hex(0xb6a3ff);
+        theme.memory = Rgba::hex(0x76d4ed);
+        theme.temp = Rgba::hex(0xff9bae);
+        theme.fan = Rgba::hex(0x7adab9);
         theme
     }
 }

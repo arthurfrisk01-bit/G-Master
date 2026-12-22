@@ -90,6 +90,17 @@ pub struct UsbCandidate {
     pub descriptor: DeviceDescriptor,
 }
 
+impl UsbCandidate {
+    /// A selector for one physical location. Never pass serials on the command line.
+    pub fn device_path(&self) -> String {
+        let usb = &self.descriptor.usb;
+        format!(
+            "{:04x}:{:04x}:{}:{}",
+            usb.vid, usb.pid, self.device.bus, self.device.ports
+        )
+    }
+}
+
 impl Host {
     /// Discover plugins, build the catalog, then load and validate config against
     /// that catalog. A config parse/validation error is fatal; plugin errors are

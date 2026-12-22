@@ -3,7 +3,6 @@
 import {
   api,
   isMock,
-  type Device,
   type DownloadJob,
   type InstalledResource,
   type ResourceItem,
@@ -15,40 +14,14 @@ import type { AppState } from "./main";
 export interface PageContext {
   state: AppState;
   toast: (message: string, kind?: "info" | "error") => void;
-  setPage: (page: "overview" | "scenes" | "devices" | "community" | "settings") => void;
+  setPage: (page: "overview" | "devices" | "community" | "settings", filter?: string) => void;
   saveSettings: (partial: Partial<Settings>, quiet?: boolean) => Promise<void>;
   startRuntime: () => Promise<void>;
   stopRuntime: () => Promise<void>;
   refreshDevices: () => Promise<void>;
   refreshPreview: () => Promise<void>;
   refreshMetrics: () => Promise<void>;
-  setTheme: (theme: string) => Promise<void>;
-  setScene: (scene: string) => Promise<void>;
 }
-
-const SCENE_LABELS: Record<string, string> = {
-  dashboard: "仪表盘",
-  minimal: "极简",
-  clock: "时钟",
-  compact: "紧凑",
-  dual: "双栏",
-  pixel: "像素",
-};
-
-const SCENE_NOTES: Record<string, string> = {
-  dashboard: "CPU / 内存 / 网络全景，适合主屏",
-  minimal: "只保留一个数字，远看也清楚",
-  clock: "时间、日期与运行时长",
-  compact: "小尺寸下的紧凑布局",
-  dual: "左右分栏，适合宽屏面板",
-  pixel: "像素风大字号，复古显示",
-};
-
-const THEME_LABELS: Record<string, string> = { dark: "深色", midnight: "午夜" };
-const THEME_SWATCH: Record<string, string> = { dark: "#2ee6c5", midnight: "#b39bff" };
-
-const sceneLabel = (id: string) => SCENE_LABELS[id] ?? id;
-const themeLabel = (id: string) => THEME_LABELS[id] ?? id;
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => {
@@ -67,376 +40,22 @@ function escapeHtml(text: string): string {
   });
 }
 
-function head(title: string, subtitle: string, actions = ""): string {
-  return `<div class="page-head"><div><h1>${title}</h1><p>${subtitle}</p></div>${
+function head(title: string, actions = ""): string {
+  return `<div class="page-head"><div><h1>${title}</h1></div>${
     actions ? `<div class="page-actions">${actions}</div>` : ""
   }</div>`;
 }
 
-function formatUptime(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  if (hours > 0) return `${hours} 小时 ${minutes} 分`;
-  return `${minutes} 分 ${total % 60} 秒`;
-}
-
-// ------------------------------------------------------------------ overview
-export function renderOverview(root: HTMLElement, ctx: PageContext): void {
-  const { state } = ctx;
-  const running = Boolean(state.runtime?.running);
-  const scene = state.settings.scene;
-  const theme = state.settings.theme;
-  const devices = state.boot.devices;
-  const claimed = devices.filter((device) => device.driver).length;
-
-  root.innerHTML = `
-    ${head(
-      "概览",
-      "面板预览、系统指标与运行时状态，一屏掌握",
-      `<button class="btn ghost" id="action-refresh">${icon("refresh")}刷新</button>
-       <button class="btn primary" id="action-runtime">${running ? icon("stop") + "停止推流" : icon("play") + "启动推流"}</button>`
-    )}
-    <div class="grid">
-      <section class="card preview-card span-7">
-        <div class="card-head">
-          <span class="card-title">面板预览</span>
-          <span class="badge">${state.settings.width} × ${state.settings.height}</span>
-          <span class="spacer"></span>
-          <span class="chip" id="render-ms">—</span>
-        </div>
-        <div class="preview-stage" id="preview-stage">
-          ${
-            state.previewUrl
-              ? `<img id="preview-img" alt="面板预览" src="${state.previewUrl}" />`
-              : `<img id="preview-img" alt="面板预览" hidden /><div class="placeholder"><div class="spinner"></div></div>`
-          }
-        </div>
-        <div class="preview-foot">
-          <div>
-            <div class="preview-name">${sceneLabel(scene)}</div>
-            <div class="preview-desc">${SCENE_NOTES[scene] ?? scene} · ${themeLabel(theme)}主题</div>
-          </div>
-          <span class="spacer" style="flex:1"></span>
-          <span class="chip accent">${state.settings.fps} fps</span>
-          <span class="chip violet">${escapeHtml(state.settings.theme)}</span>
-        </div>
-      </section>
-
-      <section class="card span-5">
-        <div class="card-head">
-          <span class="card-title">实时指标</span>
-          ${state.metrics?.demo ? `<span class="badge demo">DEMO</span>` : ""}
-          <span class="spacer"></span>
-          <span class="card-sub">每秒刷新</span>
-        </div>
-        <div class="metric-hero">
-          <div>
-            <div class="metric-big"><span id="metric-cpu">${state.metrics ? state.metrics.cpu.toFixed(1) : "--"}</span><small>%</small></div>
-            <div class="card-sub" style="margin-top:6px">CPU 占用 <span id="metric-cpu-temp">${
-              state.metrics && state.metrics.cpuTemp > 0 ? `${state.metrics.cpuTemp.toFixed(0)}°C` : "--"
-            }</span></div>
-          </div>
-          <canvas class="spark" id="spark-cpu"></canvas>
-        </div>
-        <div class="metric-rows">
-          <div class="metric-row">
-            ${icon("gpu")}<span class="label">GPU</span>
-            <div class="bar"><i id="bar-gpu" style="width:${state.metrics?.gpu ?? 0}%"></i></div>
-            <span class="value" id="metric-gpu">${state.metrics ? `${state.metrics.gpu.toFixed(0)}%` : "--"}</span>
-            <span class="value" id="metric-gpu-temp">${
-              state.metrics && state.metrics.gpuTemp > 0 ? `${state.metrics.gpuTemp.toFixed(0)}°C` : "--"
-            }</span>
-          </div>
-          <div class="metric-row">
-            ${icon("memory")}<span class="label">内存</span>
-            <div class="bar"><i id="bar-mem" style="width:${
-              state.metrics?.memTotal ? (state.metrics.memUsed / state.metrics.memTotal) * 100 : 0
-            }%"></i></div>
-            <span class="value" id="metric-mem">${
-              state.metrics ? `${state.metrics.memUsed.toFixed(1)} / ${state.metrics.memTotal.toFixed(0)} GiB` : "--"
-            }</span>
-          </div>
-          <div class="metric-row">
-            ${icon("fan")}<span class="label">风扇</span>
-            <div class="bar"><i id="bar-fan" style="width:${
-              state.metrics && state.metrics.fanRpm ? Math.min(100, state.metrics.fanRpm / 25) : 0
-            }%"></i></div>
-            <span class="value" id="metric-fan">${state.metrics && state.metrics.fanRpm ? `${state.metrics.fanRpm} RPM` : "--"}</span>
-          </div>
-          <div class="metric-row">
-            ${icon("network")}<span class="label">网络</span>
-            <div class="bar"><i style="width:42%"></i></div>
-            <span class="value" id="metric-net">${
-              state.metrics ? `↓${state.metrics.netDown.toFixed(1)} ↑${state.metrics.netUp.toFixed(1)}` : "--"
-            }</span>
-          </div>
-        </div>
-        <div class="stat-foot" style="margin-top:14px">
-          <span>运行时长 ${state.metrics ? formatUptime(state.metrics.uptimeSecs) : "--"}</span>
-          <span>${state.boot.demoMetrics ? "演示数据" : "系统 API"}</span>
-        </div>
-      </section>
-
-      <section class="card stat-card span-4">
-        <div class="stat-head"><span class="stat-icon accent">${icon("plug")}</span>驱动插件</div>
-        <div class="stat-value">${state.boot.drivers.length}<small>个已注册</small></div>
-        <div class="stat-foot"><span>${state.boot.drivers.length ? escapeHtml(state.boot.drivers.join(" · ")) : "未安装驱动"}</span></div>
-      </section>
-
-      <section class="card stat-card span-4">
-        <div class="stat-head"><span class="stat-icon violet">${icon("usb")}</span>USB 设备</div>
-        <div class="stat-value">${devices.length}<small>台已枚举</small></div>
-        <div class="stat-foot"><span>${claimed} 台被驱动认领</span><span>${devices.length ? "点击设备页查看" : "未发现设备"}</span></div>
-      </section>
-
-      <section class="card stat-card span-4">
-        <div class="stat-head"><span class="stat-icon">${icon("activity")}</span>运行时</div>
-        <div class="stat-value" id="stat-runtime-frames">${running ? state.runtime.frames.toLocaleString("zh-CN") : "待机"}</div>
-        <div class="stat-foot"><span>${running ? `${state.runtime.fps.toFixed(1)} fps` : "未推流"}</span><span>${running ? formatUptime(state.runtime.uptimeSecs) : `${state.settings.fps} fps 目标`}</span></div>
-      </section>
-    </div>
-  `;
-
-  document.getElementById("action-refresh")!.addEventListener("click", () => void ctx.refreshDevices());
-  document.getElementById("action-runtime")!.addEventListener("click", () => {
-    void (running ? ctx.stopRuntime() : ctx.startRuntime()).then(() => renderOverview(root, ctx));
-  });
-  document.getElementById("preview-img")?.addEventListener("click", () => openLightbox(state));
-  root.querySelector(".preview-foot .btn")?.addEventListener("click", () => ctx.setPage("scenes"));
-
-  if (state.metrics) {
-    const { drawSpark } = sparkModule();
-    drawSpark("spark-cpu", state.metrics.cpuHistory);
-  }
-}
-
-function openLightbox(state: AppState): void {
-  if (!state.previewUrl) return;
-  const overlay = document.createElement("div");
-  overlay.style.cssText =
-    "position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(4,6,9,.82);backdrop-filter:blur(6px);cursor:zoom-out";
-  overlay.innerHTML = `<img id="lightbox-img" src="${state.previewUrl}" style="max-width:82vw;max-height:82vh;border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6)" />`;
-  overlay.addEventListener("click", () => overlay.remove());
-  document.body.appendChild(overlay);
-}
-
-// Sparkline lives in main.ts; imported lazily to avoid a circular value import.
-let cachedSpark: ((id: string, values: number[]) => void) | null = null;
-function sparkModule(): { drawSpark: (id: string, values: number[]) => void } {
-  if (!cachedSpark) {
-    cachedSpark = (id, values) => {
-      const canvas = document.getElementById(id) as HTMLCanvasElement | null;
-      if (!canvas || values.length < 2) return;
-      const ratio = window.devicePixelRatio || 1;
-      const width = canvas.clientWidth || 240;
-      const height = canvas.clientHeight || 64;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
-      const context = canvas.getContext("2d")!;
-      context.scale(ratio, ratio);
-      context.clearRect(0, 0, width, height);
-      const max = Math.max(...values, 1);
-      const min = Math.min(...values, 0);
-      const span = Math.max(max - min, 1);
-      const color = "#2ee6c5";
-      const points = values.map((value, index) => ({
-        x: (index / (values.length - 1)) * width,
-        y: height - 6 - ((value - min) / span) * (height - 12),
-      }));
-      const gradient = context.createLinearGradient(0, 0, 0, height);
-      gradient.addColorStop(0, `${color}55`);
-      gradient.addColorStop(1, `${color}00`);
-      context.beginPath();
-      context.moveTo(points[0].x, height);
-      for (const point of points) context.lineTo(point.x, point.y);
-      context.lineTo(points[points.length - 1].x, height);
-      context.closePath();
-      context.fillStyle = gradient;
-      context.fill();
-      context.beginPath();
-      points.forEach((point, index) => (index === 0 ? context.moveTo(point.x, point.y) : context.lineTo(point.x, point.y)));
-      context.strokeStyle = color;
-      context.lineWidth = 1.6;
-      context.stroke();
-      const last = points[points.length - 1];
-      context.beginPath();
-      context.arc(last.x - 1, last.y, 2.4, 0, Math.PI * 2);
-      context.fillStyle = color;
-      context.fill();
-    };
-  }
-  return { drawSpark: cachedSpark };
-}
-
-// -------------------------------------------------------------------- scenes
-export function renderScenes(root: HTMLElement, ctx: PageContext): void {
-  const { state } = ctx;
-  const themes = state.boot.themes;
-
-  root.innerHTML = `
-    ${head("场景", "选择面板上显示的内容，切换即时生效", `<button class="btn primary" id="scene-push">${icon("play")}用此场景推流</button>`)}
-    <div class="theme-row">
-      ${themes
-        .map(
-          (theme) => `
-        <button class="theme-chip ${theme === state.settings.theme ? "active" : ""}" data-theme="${escapeHtml(theme)}">
-          <span class="swatch" style="background:${THEME_SWATCH[theme] ?? "#9d8cff"}"></span>${themeLabel(theme)}
-        </button>`
-        )
-        .join("")}
-      <span class="spacer" style="flex:1"></span>
-      <span class="chip">${state.settings.width} × ${state.settings.height}</span>
-      <span class="chip accent">${state.settings.fps} fps</span>
-    </div>
-    <div class="scene-grid">
-      ${state.boot.scenes
-        .map(
-          (scene) => `
-        <button class="scene-card ${scene === state.settings.scene ? "active" : ""}" data-scene="${escapeHtml(scene)}">
-          <div class="scene-thumb" data-thumb="${escapeHtml(scene)}"><div class="spinner"></div></div>
-          <div class="scene-meta">
-            <span class="scene-name">${sceneLabel(scene)}</span>
-            <span class="scene-tag">${escapeHtml(scene)}</span>
-          </div>
-        </button>`
-        )
-        .join("")}
-    </div>
-  `;
-
-  root.querySelectorAll<HTMLButtonElement>(".theme-chip").forEach((chip) => {
-    chip.addEventListener("click", () => void ctx.setTheme(chip.dataset.theme!));
-  });
-  root.querySelectorAll<HTMLButtonElement>(".scene-card").forEach((card) => {
-    card.addEventListener("click", () => void ctx.setScene(card.dataset.scene!));
-  });
-  document.getElementById("scene-push")!.addEventListener("click", () => void ctx.startRuntime().then(() => ctx.setPage("overview")));
-
-  // Thumbnails: rendered by the same engine as the panel, one at a time.
-  void (async () => {
-    for (const scene of state.boot.scenes) {
-      try {
-        const preview = await api.preview(scene, state.settings.theme, 256, 256);
-        const holder = root.querySelector<HTMLElement>(`[data-thumb="${CSS.escape(scene)}"]`);
-        if (!holder) continue;
-        holder.innerHTML = `<img src="${preview.dataUrl}" alt="${escapeHtml(scene)}" />`;
-      } catch {
-        /* leave placeholder */
-      }
-    }
-  })();
-}
-
-// ------------------------------------------------------------------- devices
-export function renderDevices(root: HTMLElement, ctx: PageContext): void {
-  const { state } = ctx;
-  const devices = state.boot.devices;
-
-  root.innerHTML = `
-    ${head(
-      "设备",
-      "已枚举的 USB 设备与认领它们的驱动插件；驱动全部来自 plugins/ 下的 sidecar",
-      `<button class="btn ghost" id="device-refresh">${icon("refresh")}重新扫描</button>`
-    )}
-    <div class="grid">
-      <section class="card span-12">
-        <div class="card-head">
-          <span class="card-title">USB 设备</span>
-          <span class="badge">${devices.length}</span>
-          <span class="spacer"></span>
-          <span class="card-sub">${state.boot.os === "windows" ? "WinUSB" : "nusb"}</span>
-        </div>
-        ${
-          devices.length
-            ? `<table class="table">
-                <thead><tr><th>设备</th><th>VID / PID</th><th>驱动</th><th>置信度</th><th>总线</th><th>速率</th></tr></thead>
-                <tbody>${devices.map(deviceRow).join("")}</tbody>
-              </table>`
-            : `<div class="empty"><strong>没有发现 USB 设备</strong>插上显示面板后点「重新扫描」；驱动插件需声明对应的 VID / PID</div>`
-        }
-      </section>
-
-      <section class="card span-6">
-        <div class="card-head"><span class="card-title">驱动插件</span><span class="badge">${state.boot.drivers.length}</span></div>
-        ${
-          state.boot.drivers.length
-            ? `<div class="driver-list">${state.boot.drivers.map((driver) => `<span class="chip accent">${escapeHtml(driver)}</span>`).join("")}</div>`
-            : `<div class="empty"><strong>未注册任何驱动</strong>用 <code class="mono">cooler plugin list</code> 检查插件目录</div>`
-        }
-        <div style="margin-top:16px" class="card-sub">插件目录</div>
-        ${state.boot.pluginDirs
-          .map(
-            (dir) => `<div class="path-box" style="margin-top:8px"><span>${escapeHtml(dir)}</span><span class="spacer"></span>
-              <button class="btn ghost small" data-open="plugins">打开</button></div>`
-          )
-          .join("")}
-      </section>
-
-      <section class="card span-6">
-        <div class="card-head"><span class="card-title">诊断</span></div>
-        ${
-          state.boot.pluginErrors.length
-            ? `<div class="logs">${state.boot.pluginErrors
-                .map((error) => `<div class="err">${escapeHtml(error)}</div>`)
-                .join("")}</div>`
-            : `<div class="empty"><strong>没有插件错误</strong>清单解析、路径检查与 sidecar 构建全部通过</div>`
-        }
-      </section>
-    </div>
-  `;
-
-  document.getElementById("device-refresh")!.addEventListener("click", () => void ctx.refreshDevices());
-  root.querySelectorAll<HTMLButtonElement>("[data-open]").forEach((button) => {
-    button.addEventListener("click", () => {
-      void api.openPath(button.dataset.open as "plugins" | "config").catch((error) => ctx.toast(String(error), "error"));
-    });
-  });
-}
-
-function deviceRow(device: Device): string {
-  const name = device.product || device.name || "未命名设备";
-  const vendor = device.manufacturer ? `${device.manufacturer} · ` : "";
-  return `<tr>
-    <td><div class="device-name">${escapeHtml(name)}</div><div class="device-sub">${escapeHtml(vendor)}${escapeHtml(device.ports || "—")}</div></td>
-    <td class="mono">${device.vid} / ${device.pid}</td>
-    <td>${device.driver ? `<span class="chip accent">${escapeHtml(device.driver)}</span>` : `<span class="chip">无</span>`}</td>
-    <td class="mono">${device.confidence ?? "—"}</td>
-    <td class="mono">${escapeHtml(device.bus || "—")}</td>
-    <td class="mono">${escapeHtml(device.speed || "—")}</td>
-  </tr>`;
-}
-
-// ------------------------------------------------------------------ settings
 export function renderSettings(root: HTMLElement, ctx: PageContext): void {
   const { state } = ctx;
   const s = state.settings;
 
   root.innerHTML = `
-    ${head("设置", "这些选项写入配置文件，推流与预览共用同一份设置")}
+    ${head("全局设置")}
     <div class="grid">
       <section class="card span-7">
-        <div class="card-head"><span class="card-title">外观与推流</span><span class="spacer"></span><span class="card-sub">config.toml</span></div>
-        <div class="form-row">
-          <div class="form-label"><b>场景</b><span>面板上显示的内容</span></div>
-          <div class="form-control">
-            <select id="setting-scene">
-              ${state.boot.scenes.map((scene) => `<option value="${escapeHtml(scene)}" ${scene === s.scene ? "selected" : ""}>${sceneLabel(scene)}（${escapeHtml(scene)}）</option>`).join("")}
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-label"><b>主题</b><span>场景配色</span></div>
-          <div class="form-control">
-            <select id="setting-theme">
-              ${state.boot.themes.map((theme) => `<option value="${escapeHtml(theme)}" ${theme === s.theme ? "selected" : ""}>${themeLabel(theme)}（${escapeHtml(theme)}）</option>`).join("")}
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-label"><b>目标帧率</b><span>真机上限由面板能力决定</span></div>
-          <div class="form-control"><input id="setting-fps" type="number" min="1" max="60" value="${s.fps}" /></div>
-        </div>
+        <div class="card-head"><span class="card-title">默认推流设置</span></div>
+        <div class="card-sub">仅影响未单独配置的设备。</div>
         <div class="form-row">
           <div class="form-label"><b>JPEG 画质</b><span>越高越清晰，帧率越低</span></div>
           <div class="form-control">
@@ -445,21 +64,17 @@ export function renderSettings(root: HTMLElement, ctx: PageContext): void {
           </div>
         </div>
         <div class="form-row">
-          <div class="form-label"><b>面板分辨率</b><span>必须与面板实际物理分辨率一致</span></div>
-          <div class="form-control">
-            <input id="setting-width" type="number" min="16" max="4096" value="${s.width}" style="min-width:96px" />
-            <span class="card-sub">×</span>
-            <input id="setting-height" type="number" min="16" max="4096" value="${s.height}" style="min-width:96px" />
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-label"><b>保存</b><span>写入配置文件并热更新预览</span></div>
+          
           <div class="form-control"><button class="btn primary" id="setting-save">保存设置</button></div>
         </div>
       </section>
 
       <section class="card span-5">
-        <div class="card-head"><span class="card-title">系统</span></div>
+        <div class="card-head"><span class="card-title">客户端</span></div>
+        <div class="form-row">
+          <div class="form-label"><b>深色模式</b></div>
+          <button class="toggle" id="setting-dark" aria-label="深色模式"></button>
+        </div>
         <div class="form-row">
           <div class="form-label"><b>登录自启</b><span>开机后静默启动并恢复推流</span></div>
           <div class="form-control"><button class="toggle ${state.boot.autostart ? "on" : ""}" id="setting-autostart" aria-label="登录自启"></button></div>
@@ -492,7 +107,7 @@ export function renderSettings(root: HTMLElement, ctx: PageContext): void {
         <div class="form-row"><div class="form-label"><b>版本</b></div><div class="form-control mono">${state.boot.version}</div></div>
         <div class="form-row"><div class="form-label"><b>平台</b></div><div class="form-control mono">${state.boot.os} / ${state.boot.arch}</div></div>
         <div class="form-row"><div class="form-label"><b>指标来源</b></div><div class="form-control mono">${state.boot.demoMetrics ? "演示数据（无系统传感器）" : "系统 API"}</div></div>
-        <div class="form-row"><div class="form-label"><b>许可</b></div><div class="form-control mono">MIT / Apache-2.0</div></div>
+        <div class="form-row"><div class="form-label"><b>许可</b></div><div class="form-control mono">GPL-3.0-or-later</div></div>
       </section>
     </div>
   `;
@@ -503,14 +118,7 @@ export function renderSettings(root: HTMLElement, ctx: PageContext): void {
 
   document.getElementById("setting-save")!.addEventListener("click", () => {
     const quality = Number((document.getElementById("setting-quality") as HTMLInputElement).value);
-    void ctx.saveSettings({
-      scene: (document.getElementById("setting-scene") as HTMLSelectElement).value,
-      theme: (document.getElementById("setting-theme") as HTMLSelectElement).value,
-      fps: Number((document.getElementById("setting-fps") as HTMLInputElement).value),
-      quality,
-      width: Number((document.getElementById("setting-width") as HTMLInputElement).value),
-      height: Number((document.getElementById("setting-height") as HTMLInputElement).value),
-    });
+    void ctx.saveSettings({ quality });
   });
 
   document.getElementById("setting-autostart")!.addEventListener("click", (event) => {
@@ -629,12 +237,11 @@ export function renderCommunity(root: HTMLElement, ctx: PageContext): void {
     <div id="community-page">
       ${head(
         "社区浏览器",
-        "从社区获取主题、场景与驱动插件；每个包都会在本地重新校验后再安装",
         `<button class="btn ghost" id="community-refresh">${icon("refresh")}刷新</button>`
       )}
       ${
         disabled
-          ? `<div class="community-banner warn"><strong>未配置社区源</strong><span>请设置环境变量 <code class="mono">GMASTER_MARKET_URL</code>；本地硬件、已安装插件与设置仍然可用。</span></div>`
+          ? `<div class="community-banner warn"><strong>未配置社区源</strong><span>请设置环境变量 <code class="mono">GMASTER_MARKET_URL</code>。</span></div>`
           : `<div class="community-banner ${demo ? "demo" : ""}">
               <span>社区源：<code class="mono">${escapeHtml(state.boot.marketUrl ?? "")}</code>${
                 state.boot.marketPlatform ? ` · 当前平台 ${escapeHtml(state.boot.marketPlatform)}` : ""
@@ -904,7 +511,7 @@ function renderCommunityDetail(root: HTMLElement, ctx: PageContext): void {
   let status = "";
   let actions = "";
   const isDriver = item.kind === "driver";
-  const streaming = Boolean(ctx.state.runtime?.running);
+  const streaming = Boolean(ctx.state.runtime?.desired);
   if (job) {
     if (job.status === "downloading") {
       const percent = job.total > 0 ? Math.min(100, (job.downloaded / job.total) * 100) : 0;
@@ -944,10 +551,10 @@ function renderCommunityDetail(root: HTMLElement, ctx: PageContext): void {
       </label>
       ${
         streaming
-          ? `<div class="community-warning warn"><strong>推流正在运行</strong><span>请先停止推流再安装或更新驱动插件，运行中的驱动不会被热替换。</span></div>`
+          ? `<div class="community-warning warn"><strong>安装时会短暂暂停推流</strong><span>安装结束后将自动恢复推流，无需手动停止。</span></div>`
           : ""
       }
-      <button class="btn primary" id="community-install" ${community.driverConfirmed && !streaming ? "" : "disabled"}>${
+      <button class="btn primary" id="community-install" ${community.driverConfirmed ? "" : "disabled"}>${
         icon("download") + "确认并安装驱动"
       }</button>`;
   } else if (job?.status === "ready") {
@@ -960,7 +567,7 @@ function renderCommunityDetail(root: HTMLElement, ctx: PageContext): void {
     actions = `<button class="btn primary" id="community-download">${icon("download")}重新下载</button>`;
   } else if (installedSame) {
     actions = `<button class="btn ghost" id="community-use">${
-      isDriver ? icon("usb") + "去设备页使用" : icon("play") + "去场景页使用"
+      isDriver ? icon("usb") + "查看硬件" : icon("play") + "本地预览"
     }</button>`;
   } else {
     actions = `<button class="btn primary" id="community-download">${icon("download")}下载并校验</button>`;
@@ -1010,7 +617,7 @@ function renderCommunityDetail(root: HTMLElement, ctx: PageContext): void {
     if (job) void installCommunity(item, job, root, ctx);
   });
   panel.querySelector<HTMLButtonElement>("#community-use")?.addEventListener("click", () => {
-    ctx.setPage(item.kind === "driver" ? "devices" : "scenes");
+    ctx.setPage("devices", item.kind === "driver" ? "all" : "local");
   });
   panel.querySelector<HTMLInputElement>("#community-driver-confirm")?.addEventListener("change", (event) => {
     community.driverConfirmed = (event.target as HTMLInputElement).checked;
@@ -1068,12 +675,15 @@ export async function pollCommunity(ctx: PageContext): Promise<void> {
     if (!["downloading", "verifying", "ready"].includes(job.status)) continue;
     try {
       const fresh = await api.communityJob(job.id);
+      // Another poll, a retry or an installation may have replaced this job.
+      if (community.jobs.get(key) !== job) continue;
       if (fresh.status === job.status && fresh.downloaded === job.downloaded) continue;
       community.jobs.set(key, fresh);
       if (fresh.status === "failed") ctx.toast(fresh.error ?? "下载失败", "error");
       else if (fresh.status === "ready" && job.status !== "ready") ctx.toast("下载完成，摘要校验通过");
       renderCommunityDetail(page, ctx);
     } catch (error) {
+      if (community.jobs.get(key) !== job) continue;
       community.jobs.set(key, { ...job, status: "failed", error: String(error) });
       ctx.toast(String(error), "error");
       renderCommunityDetail(page, ctx);

@@ -11,10 +11,130 @@
 //! | 内存 | `GlobalMemoryStatusEx` |
 //! | 运行时长 | `GetTickCount64` |
 //!
-//! Temperatures and fan speeds still need vendor APIs, LibreHardwareMonitor or
-//! WMI (`MSAcpi_ThermalZoneTemperature` is missing on most desktops), so they
-//! stay unavailable and the UI keeps showing them as "no sensor" rather than a
-//! made-up value.
+//! Optional WMI providers expose sensor readings. ACPI thermal zones are
+//! deliberately excluded because they need not represent CPU temperature.
+
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+#[path = "adl.rs"]
+mod adl;
+#[path = "sensor_feed.rs"]
+mod sensor_feed;
+
+#[derive(Clone, Copy, Default)]
+struct Temperatures {
+    cpu: Option<f32>,
+    gpu: Option<f32>,
+    usage: Option<f32>,
+}
+
+type Cache = Mutex<Option<(Instant, Temperatures)>>;
+
+// Share one hidden process across providers. stdin EOF ends it with the host.
+// Only fixed sensor categories and numeric readings cross the pipe.
+const READ_SENSORS: &str = r#"
+$ErrorActionPreference = 'SilentlyContinue'
+while ($null -ne [Console]::ReadLine()) {
+    $cpu = $gpu = $cores = $null
+    foreach ($ns in 'root\LibreHardwareMonitor','root\OpenHardwareMonitor') {
+        $rows = Get-CimInstance -Namespace $ns -ClassName Sensor -Filter "SensorType='Temperature'" -OperationTimeoutSec 2
+        foreach ($r in $rows) {
+            $v = $r.Value
+            if ($null -eq $v -or $v -le 0 -or $v -gt 150) { continue }
+            if ($r.Identifier -match '^/(intelcpu|amdcpu)/') {
+                if ($r.Name -match 'Package|Tctl|Tdie') {
+                    if ($v -gt $cpu) { $cpu = $v }
+                } elseif ($r.Name -match '^CPU Core|^Core #|^CPU Cores') {
+                    if ($v -gt $cores) { $cores = $v }
+                }
+            } elseif ($r.Identifier -match '^/gpu-' -and $r.Name -match '^GPU (Core|Temperature|Edge)$') {
+                if ($v -gt $gpu) { $gpu = $v }
+            }
+        }
+        if ($null -eq $cpu) { $cpu = $cores }
+        if ($cpu -and $gpu) { break }
+    }
+    if (!$cpu) {
+        $map = $view = $null
+        try {
+            $map = [IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting('Local\GMasterCpuV1',[IO.MemoryMappedFiles.MemoryMappedFileRights]::Read)
+            $view = $map.CreateViewAccessor(0,16,[IO.MemoryMappedFiles.MemoryMappedFileAccess]::Read)
+            $age = [DateTime]::UtcNow.Ticks - $view.ReadInt64(8)
+            if ($age -ge 0 -and $age -lt 60000000) { $cpu = $view.ReadDouble(0) }
+        } catch {} finally {
+            if ($view) { $view.Dispose() }
+            if ($map) { $map.Dispose() }
+        }
+    }
+    [Console]::WriteLine(("{0}|{1}" -f $cpu,$gpu).Replace(',', '.'))
+}
+"#;
+
+fn temperatures() -> Temperatures {
+    static CACHE: OnceLock<Arc<Cache>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| {
+        let readings = Arc::new(Mutex::new(None));
+        let writer = Arc::clone(&readings);
+        let _ = std::thread::Builder::new()
+            .name("thermal-wmi".into())
+            .spawn(move || loop {
+                let _ = collect(&writer);
+                std::thread::sleep(Duration::from_secs(20));
+            });
+        readings
+    });
+    cache
+        .lock()
+        .ok()
+        .and_then(|entry| *entry)
+        .filter(|(at, _)| at.elapsed() < Duration::from_secs(8))
+        .map(|(_, values)| values)
+        .unwrap_or_default()
+}
+
+fn collect(cache: &Cache) -> std::io::Result<()> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    let Some(root) = std::env::var_os("SystemRoot") else {
+        return Ok(());
+    };
+    let exe =
+        std::path::PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let mut child = Command::new(exe)
+        .args(["-NoProfile", "-NonInteractive", "-Command", READ_SENSORS])
+        .creation_flags(0x08000000)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    if let (Some(mut input), Some(output)) = (child.stdin.take(), child.stdout.take()) {
+        let mut lines = BufReader::new(output).lines();
+        while writeln!(input).is_ok() {
+            let Some(Ok(line)) = lines.next() else { break };
+            let Some((cpu, gpu)) = line.split_once('|') else {
+                break;
+            };
+            let parse = |s: &str| s.parse::<f32>().ok().filter(|v| *v > 0.0 && *v <= 150.0);
+            let values = Temperatures {
+                cpu: parse(cpu),
+                gpu: parse(gpu),
+                usage: None,
+            };
+            if let Ok(mut entry) = cache.lock() {
+                *entry = Some((Instant::now(), values));
+            }
+            let idle = values.cpu.is_none() && values.gpu.is_none();
+            std::thread::sleep(Duration::from_secs(if idle { 5 } else { 2 }));
+        }
+    }
+    drop(child.stdin.take());
+    let _ = child.kill();
+    let _ = child.wait();
+    Ok(())
+}
 
 use crate::parse::CpuTimes;
 
@@ -48,6 +168,23 @@ extern "system" {
     fn GetSystemTimes(idle: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
     fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
     fn GetTickCount64() -> u64;
+    fn FileTimeToLocalFileTime(utc: *const FileTime, local: *mut FileTime) -> i32;
+}
+
+/// The renderer expects the calendar fields to be encoded in wall_secs.
+pub fn wall_time(now: u64) -> u64 {
+    const EPOCH: u64 = 11_644_473_600;
+    let ticks = (now + EPOCH) * 10_000_000;
+    let utc = FileTime {
+        low: ticks as u32,
+        high: (ticks >> 32) as u32,
+    };
+    let mut local = FileTime { low: 0, high: 0 };
+    // SAFETY: distinct live FILETIME buffers with the Win32 layout.
+    if unsafe { FileTimeToLocalFileTime(&utc, &mut local) } == 0 {
+        return now;
+    }
+    (local.as_u64() / 10_000_000).saturating_sub(EPOCH)
 }
 
 const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
@@ -146,9 +283,25 @@ impl Platform {
         Some(millis / 1000)
     }
 
-    /// No portable temperature source on Windows without vendor SDKs / LHM.
+    pub fn gpu_readings(&self) -> Option<(f32, f32)> {
+        self.gpu_source().map(|(readings, _)| readings)
+    }
+
+    pub fn gpu_source(&self) -> Option<((f32, f32), &'static str)> {
+        if let Some(gpu) = adl::latest() {
+            return Some((gpu, "ADL PMLog"));
+        }
+        let feed = sensor_feed::latest();
+        feed.gpu
+            .map(|t| ((feed.usage.unwrap_or_default(), t), "Local sensor feed"))
+            .or_else(|| temperatures().gpu.map(|t| ((0.0, t), "WMI Sensor")))
+    }
+
     pub fn cpu_temp(&self) -> Option<(f32, String)> {
-        None
+        sensor_feed::latest()
+            .cpu
+            .map(|v| (v, "Local sensor feed".into()))
+            .or_else(|| temperatures().cpu.map(|v| (v, "Windows / LHM".into())))
     }
 
     pub fn fan_rpm(&self) -> Option<(u32, String)> {
@@ -169,7 +322,7 @@ impl Platform {
             .map(|_| "GetIfTable2（活动接口累计字节）".to_string());
         vec![
             ("CPU 占用", cpu),
-            ("CPU 温度", None),
+            ("CPU 温度", self.cpu_temp().map(|(_, source)| source)),
             ("内存", mem),
             ("风扇", None),
             ("网络", net),

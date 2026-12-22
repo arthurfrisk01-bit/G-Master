@@ -47,7 +47,9 @@ fn main() {
             }
         }))
         .setup(move |app| {
-            app.manage(state::shared());
+            let shared = state::shared();
+            state::supervise(&shared)?;
+            app.manage(shared);
             if silent {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
@@ -93,8 +95,15 @@ fn main() {
             commands::win_start_drag,
             commands::win_resize,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to run G-Master desktop");
+        .build(tauri::generate_context!())
+        .expect("failed to build G-Master desktop")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                if let Some(shared) = app.try_state::<state::Shared>() {
+                    state::lock(&shared).runtime.stop();
+                }
+            }
+        });
 }
 
 /// Headless self-check used by packaging/CI: exercises the same backend calls
@@ -105,7 +114,7 @@ fn selftest() -> Result<(), String> {
     use std::time::{Duration, Instant};
 
     let state = state::shared();
-    let mut guard = state::lock(&state);
+    let guard = state::lock(&state);
     println!("version={}", env!("CARGO_PKG_VERSION"));
     println!("scenes={:?}", guard.catalog.scene_names());
     println!("themes={:?}", guard.catalog.theme_names());
@@ -131,19 +140,20 @@ fn selftest() -> Result<(), String> {
     }
 
     let config_path = guard.config_path.clone();
-    match guard.runtime.start("dashboard", 10, 82, config_path.as_ref(), None) {
+    let mut runtime = state::Runtime::new();
+    match runtime.start("dashboard", 10, 82, config_path.as_ref(), None) {
         Ok(()) => {
             std::thread::sleep(Duration::from_millis(2500));
             let started = guard.started;
-            let status = guard.runtime.status(started);
+            let status = runtime.status(started);
             println!(
                 "runtime running={} frames={} fps={:.1} error={:?}",
                 status.running, status.frames, status.fps, status.last_error
             );
-            for line in guard.runtime.lines().iter().rev().take(5).rev() {
+            for line in runtime.lines().iter().rev().take(5).rev() {
                 println!("log {line}");
             }
-            guard.runtime.stop();
+            runtime.stop();
         }
         Err(error) => println!("runtime start failed: {error}"),
     }

@@ -79,13 +79,19 @@ VIAddVersionKey "LegalCopyright" "GPL-3.0-or-later"
 !insertmacro MUI_LANGUAGE "English"
 
 ; ---------------------------------------------------------------- helpers
-Function .onInit
-  ; A second instance would fight over files that are in use.
-  nsExec::Exec 'taskkill /IM ${APP_EXE} /F'
-  Pop $0
-  nsExec::Exec 'taskkill /IM cooler.exe /F'
-  Pop $0
-FunctionEnd
+; Only check the selected installation. Never kill unrelated processes by name.
+!macro CheckRunning
+  ${Do}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\bin\${APP_EXE}" a
+    ${IfNot} ${Errors}
+      FileClose $0
+      ${ExitDo}
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "请退出 G-Master 后重试。" /SD IDCANCEL IDRETRY +2
+    Abort
+  ${Loop}
+!macroend
 
 ; WebView2 Evergreen runtime: per-machine or per-user install.
 Function EnsureWebView2
@@ -119,9 +125,15 @@ FunctionEnd
 ; ---------------------------------------------------------------- sections
 Section "核心程序（必需）" SEC_CORE
   SectionIn RO
+  IfFileExists "$INSTDIR\bin\${APP_EXE}" 0 check_done
+  !insertmacro CheckRunning
+  check_done:
   SetOutPath "$INSTDIR\bin"
   File "${SOURCE_DIR}\bin\${APP_EXE}"
   File "${SOURCE_DIR}\bin\cooler.exe"
+  !if /FileExists "${SOURCE_DIR}\bin\WebView2Loader.dll"
+    File "${SOURCE_DIR}\bin\WebView2Loader.dll"
+  !endif
   SetOutPath "$INSTDIR"
   File "${SOURCE_DIR}\LICENSE"
   File "${SOURCE_DIR}\LICENSE-ADDITIONAL-TERMS.md"
@@ -181,10 +193,9 @@ SectionEnd
 
 ; ---------------------------------------------------------------- uninstall
 Section "Uninstall"
-  nsExec::Exec 'taskkill /IM ${APP_EXE} /F'
-  Pop $0
-  nsExec::Exec 'taskkill /IM cooler.exe /F'
-  Pop $0
+  IfFileExists "$INSTDIR\bin\${APP_EXE}" 0 check_done
+  !insertmacro CheckRunning
+  check_done:
   nsExec::Exec 'schtasks /delete /tn "${AUTOSTART_TASK}" /f'
   Pop $0
 
@@ -197,6 +208,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\plugins"
   RMDir /r "$INSTDIR\docs"
   Delete "$INSTDIR\bin\${APP_EXE}"
+  Delete "$INSTDIR\bin\WebView2Loader.dll"
   Delete "$INSTDIR\bin\cooler.exe"
   RMDir "$INSTDIR\bin"
   Delete "$INSTDIR\LICENSE"

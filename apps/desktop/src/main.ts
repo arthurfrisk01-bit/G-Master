@@ -1,3 +1,4 @@
+import { streamLabel } from "./api";
 // Shell: window chrome, navigation, shared state and the polling loops.
 import {
   api,
@@ -11,14 +12,14 @@ import {
 import {
   pollCommunity,
   renderCommunity,
-  renderDevices,
-  renderOverview,
-  renderScenes,
   renderSettings,
   type PageContext,
 } from "./pages";
 
-export type Page = "overview" | "scenes" | "devices" | "community" | "settings";
+import { renderOverview, updateOverview } from "./overview";
+import { renderHardware, needsPreview, previewSettings, showDevices, syncHardware } from "./hardware";
+
+export type Page = "overview" | "devices" | "community" | "settings";
 
 export interface AppState {
   boot: Bootstrap;
@@ -55,8 +56,6 @@ const context: PageContext = {
   refreshDevices,
   refreshPreview,
   refreshMetrics,
-  setTheme,
-  setScene,
 };
 
 export function toast(message: string, kind: "info" | "error" = "info"): void {
@@ -67,14 +66,17 @@ export function toast(message: string, kind: "info" | "error" = "info"): void {
   window.setTimeout(() => node.remove(), 3600);
 }
 
-function setPage(page: Page): void {
+function setPage(page: Page, filter?: string): void {
+  if (!state.boot) return;
+  if (page === "devices") showDevices(filter);
+  ++previewTimer;
   scrollPositions[state.page] = view.scrollTop;
   state.page = page;
   for (const button of nav.querySelectorAll<HTMLButtonElement>(".nav-item")) {
     button.classList.toggle("active", button.dataset.page === page);
   }
   render();
-  view.scrollTop = scrollPositions[page] ?? 0;
+  view.scrollTop = filter ? 0 : scrollPositions[page] ?? 0;
 }
 
 function render(): void {
@@ -88,44 +90,40 @@ function render(): void {
     case "overview":
       renderOverview(root, context);
       break;
-    case "scenes":
-      renderScenes(root, context);
-      break;
     case "devices":
-      renderDevices(root, context);
+      renderHardware(root, context);
       break;
     case "community":
       renderCommunity(root, context);
       break;
     case "settings":
       renderSettings(root, context);
+      applyAppearance(document.documentElement.dataset.appearance === "dark");
       break;
   }
 }
 
 // ------------------------------------------------------------------ actions
-async function saveSettings(partial: Partial<Settings>, quiet = false): Promise<void> {
+// IPC replaces the entire settings object. Merge each edit only after the
+// previous write has returned its validated settings.
+let pendingSave = Promise.resolve();
+function saveSettings(partial: Partial<Settings>, quiet = false): Promise<void> {
+  pendingSave = pendingSave.then(() => persistSettings(partial, quiet));
+  return pendingSave;
+}
+
+async function persistSettings(partial: Partial<Settings>, quiet: boolean): Promise<void> {
   const next = { ...state.settings, ...partial };
   try {
     state.settings = await api.saveSettings(next);
     state.boot.settings = state.settings;
     syncRuntimeChrome();
     if (!quiet) toast("设置已保存");
-    await refreshPreview();
+    ++previewTimer;
+    void refreshPreview();
   } catch (error) {
     toast(String(error), "error");
   }
-}
-
-async function setScene(scene: string): Promise<void> {
-  state.settings.scene = scene;
-  await saveSettings({ scene }, true);
-  render();
-}
-
-async function setTheme(theme: string): Promise<void> {
-  await saveSettings({ theme }, true);
-  render();
 }
 
 async function startRuntime(): Promise<void> {
@@ -134,7 +132,7 @@ async function startRuntime(): Promise<void> {
   try {
     state.runtime = await api.runtimeStart(scene, fps, quality);
     syncRuntimeChrome();
-    toast("推流已启动");
+    toast(streamLabel(state.runtime));
   } catch (error) {
     toast(String(error), "error");
   }
@@ -164,7 +162,7 @@ async function refreshDevices(): Promise<void> {
 async function refreshMetrics(): Promise<void> {
   try {
     state.metrics = await api.metrics();
-    if (state.page === "overview") updateMetricsDom();
+    updateOverview(state);
   } catch {
     /* transient; next poll retries */
   }
@@ -172,20 +170,27 @@ async function refreshMetrics(): Promise<void> {
 
 let previewTimer = 0;
 async function refreshPreview(): Promise<void> {
-  if (state.previewBusy) return;
-  const width = state.settings.width || 480;
-  const height = state.settings.height || 480;
+  if (state.previewBusy || state.page !== "devices" || !needsPreview() || document.hidden) return;
+  const settings = previewSettings(context);
+  const width = settings.width || 480;
+  const height = settings.height || 480;
+  const scene = document.querySelector<HTMLSelectElement>("#hw-scene");
+  const theme = document.querySelector<HTMLSelectElement>("#hw-theme");
+  if (!scene || !theme) return;
+  const selectedScene = scene.value;
+  const selectedTheme = theme.value;
   const token = ++previewTimer;
   state.previewBusy = true;
   try {
-    const preview = await api.preview(state.settings.scene, state.settings.theme, width, height);
-    if (token !== previewTimer) return;
+    const quality = document.querySelector<HTMLInputElement>("#hw-quality")?.valueAsNumber ?? state.settings.quality;
+    const preview = await api.preview(selectedScene, selectedTheme, width, height, quality);
+    if (token !== previewTimer || !scene.isConnected || scene.value !== selectedScene || theme.value !== selectedTheme) return;
     state.previewUrl = preview.dataUrl;
-    state.previewBusy = false;
     paintPreview(preview.dataUrl, preview.renderMs);
   } catch (error) {
+    if (token === previewTimer) toast(String(error), "error");
+  } finally {
     state.previewBusy = false;
-    toast(String(error), "error");
   }
 }
 
@@ -204,103 +209,28 @@ function paintPreview(url: string, renderMs?: number): void {
 }
 
 function syncRuntimeChrome(): void {
-  const running = Boolean(state.runtime?.running);
+  const running = Boolean(state.runtime?.running && state.runtime.frames);
   const pill = document.getElementById("titlebar-status")!;
   const text = document.getElementById("titlebar-status-text")!;
-  const sidebar = document.getElementById("sidebar-runtime")!;
-  const label = document.getElementById("runtime-label")!;
-  const meta = document.getElementById("runtime-meta")!;
-  const toggle = document.getElementById("runtime-toggle") as HTMLButtonElement;
   pill.classList.toggle("live", running);
-  sidebar.classList.toggle("live", running);
-  text.textContent = running ? "推流中" : "待机";
-  label.textContent = running ? "运行时 · 推流中" : "运行时待机";
-  meta.textContent = running
-    ? `${state.runtime.fps.toFixed(1)} fps · ${formatCount(state.runtime.frames)} 帧 · ${formatDuration(state.runtime.uptimeSecs)}`
-    : `${state.settings.fps} fps · ${state.settings.width}×${state.settings.height}`;
-  toggle.textContent = running ? "停止推流" : "启动推流";
-  toggle.classList.toggle("danger", running);
+  text.textContent = streamLabel(state.runtime);
+  if (state.page === "devices") syncHardware(context);
 }
 
-function updateMetricsDom(): void {
-  const metrics = state.metrics;
-  if (!metrics) return;
-  setText("metric-cpu", metrics.cpu.toFixed(1));
-  setText("metric-gpu", `${metrics.gpu.toFixed(0)}%`);
-  setText("metric-mem", `${metrics.memUsed.toFixed(1)} / ${metrics.memTotal.toFixed(0)} GiB`);
-  setText("metric-net", `↓${metrics.netDown.toFixed(1)} ↑${metrics.netUp.toFixed(1)}`);
-  setText("metric-fan", metrics.fanRpm ? `${metrics.fanRpm} RPM` : "--");
-  setBar("bar-fan", metrics.fanRpm ? Math.min(100, metrics.fanRpm / 25) : 0);
-  setText("metric-cpu-temp", metrics.cpuTemp > 0 ? `${metrics.cpuTemp.toFixed(0)}°C` : "--");
-  setText("metric-gpu-temp", metrics.gpuTemp > 0 ? `${metrics.gpuTemp.toFixed(0)}°C` : "--");
-  setBar("bar-mem", metrics.memTotal ? (metrics.memUsed / metrics.memTotal) * 100 : 0);
-  setBar("bar-gpu", metrics.gpu);
-  drawSpark("spark-cpu", metrics.cpuHistory);
+const appearanceKey = "gm.ui.appearance";
+function applyAppearance(dark: boolean): void {
+  document.documentElement.dataset.appearance = dark ? "dark" : "light";
+  document.getElementById("appearance")!.setAttribute("aria-pressed", String(dark));
+  document.getElementById("setting-dark")?.classList.toggle("on", dark);
 }
 
-function setText(id: string, text: string): void {
-  const node = document.getElementById(id);
-  if (node) node.textContent = text;
+function toggleAppearance(): void {
+  const dark = document.documentElement.dataset.appearance !== "dark";
+  applyAppearance(dark);
+  localStorage.setItem(appearanceKey, dark ? "dark" : "light");
 }
 
-function setBar(id: string, percent: number): void {
-  const node = document.getElementById(id);
-  if (node) node.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-}
-
-export function drawSpark(id: string, values: number[], color = "#2ee6c5"): void {
-  const canvas = document.getElementById(id) as HTMLCanvasElement | null;
-  if (!canvas || values.length < 2) return;
-  const ratio = window.devicePixelRatio || 1;
-  const width = canvas.clientWidth || 240;
-  const height = canvas.clientHeight || 64;
-  canvas.width = width * ratio;
-  canvas.height = height * ratio;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(ratio, ratio);
-  ctx.clearRect(0, 0, width, height);
-  const max = Math.max(...values, 1);
-  const min = Math.min(...values, 0);
-  const span = Math.max(max - min, 1);
-  const points = values.map((value, index) => ({
-    x: (index / (values.length - 1)) * width,
-    y: height - 6 - ((value - min) / span) * (height - 12),
-  }));
-  const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, `${color}44`);
-  gradient.addColorStop(1, `${color}00`);
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, height);
-  for (const point of points) ctx.lineTo(point.x, point.y);
-  ctx.lineTo(points[points.length - 1].x, height);
-  ctx.closePath();
-  ctx.fillStyle = gradient;
-  ctx.fill();
-  ctx.beginPath();
-  points.forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)));
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 1.6;
-  ctx.lineJoin = "round";
-  ctx.stroke();
-  const last = points[points.length - 1];
-  ctx.beginPath();
-  ctx.arc(last.x - 1, last.y, 2.4, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function formatCount(value: number): string {
-  return value.toLocaleString("zh-CN");
-}
-
-export function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(total / 60);
-  const rest = total % 60;
-  return minutes > 0 ? `${minutes} 分 ${rest} 秒` : `${rest} 秒`;
-}
-
-// ------------------------------------------------------------------- events
+// events
 function wireChrome(): void {
   document.getElementById("resize-grip")!.addEventListener("pointerdown", (event) => {
     if (isMock()) return;
@@ -329,7 +259,7 @@ function wireChrome(): void {
   window.addEventListener("keydown", (event) => {
     if (!event.ctrlKey || event.altKey || event.metaKey) return;
     const page = (
-      { "1": "overview", "2": "scenes", "3": "devices", "4": "community", "5": "settings" } as Record<
+      { "1": "overview", "2": "devices", "3": "community", "4": "settings" } as Record<
         string,
         Page
       >
@@ -344,13 +274,20 @@ function wireChrome(): void {
   document.getElementById("win-close")!.addEventListener("click", () => {
     void api.quit();
   });
-  document.getElementById("titlebar")!.addEventListener("dblclick", () => winControl("maximize"));
+  document.getElementById("titlebar")!.addEventListener("dblclick", (e) => {
+    if (!(e.target as Element).closest("button")) winControl("maximize");
+  });
   nav.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".nav-item");
     if (button?.dataset.page) setPage(button.dataset.page as Page);
   });
-  document.getElementById("runtime-toggle")!.addEventListener("click", () => {
-    void (state.runtime?.running ? stopRuntime() : startRuntime());
+  applyAppearance(localStorage.getItem(appearanceKey) === "dark");
+  document.getElementById("appearance")!.addEventListener("click", toggleAppearance);
+  view.addEventListener("click", (event) => {
+    const target = event.target as Element;
+    if (target.closest("#setting-dark")) toggleAppearance();
+    const button = target.closest<HTMLElement>("[data-devices]");
+    if (button) setPage("devices", button.dataset.devices);
   });
 }
 
@@ -358,19 +295,12 @@ async function pollRuntime(): Promise<void> {
   try {
     const status = await api.runtimeStatus();
     const previousError = state.runtime?.lastError ?? null;
-    const changed = status.running !== state.runtime?.running || status.frames !== state.runtime?.frames;
+    const changed = status.desired !== state.runtime?.desired || status.running !== state.runtime?.running || status.frames !== state.runtime?.frames;
     state.runtime = status;
     if (status.lastError && status.lastError !== previousError) {
       toast(status.lastError, "error");
     }
-    if (changed) {
-      syncRuntimeChrome();
-      if (state.page === "overview") {
-        setText("stat-runtime-frames", formatCount(status.frames));
-        const badge = document.getElementById("runtime-state-badge");
-        if (badge) badge.textContent = status.running ? "运行中" : "待机";
-      }
-    }
+    if (changed) syncRuntimeChrome();
   } catch {
     /* retry next tick */
   }
@@ -409,27 +339,19 @@ async function main(): Promise<void> {
   try {
     state.boot = await api.bootstrap();
   } catch (error) {
-    view.innerHTML = `<div class="empty"><strong>无法连接宿主</strong>${String(error)}</div>`;
+    view.innerHTML = `<div class="empty"><strong>无法连接宿主</strong></div>`;
+    view.firstElementChild?.append(String(error));
     return;
   }
   state.settings = state.boot.settings;
   state.runtime = state.boot.runtime;
   state.previewUrl = null;
 
-  if (isMock()) {
-    const note = document.createElement("div");
-    note.className = "toast";
-    note.textContent = "浏览器预览模式：界面可用，数据为演示值";
-    toastRoot.appendChild(note);
-    window.setTimeout(() => note.remove(), 5000);
-  }
 
   syncRuntimeChrome();
   setPage("overview");
 
-  // Polling is cheap now — the shell serves a cached metrics sample — but the
-  // preview still renders and PNG-encodes a full frame, so keep it near 1 fps
-  // and stop every loop while the window is hidden or minimised.
+  // Keep WebView polling separate from the background stream.
   window.setInterval(() => {
     if (!document.hidden) void pollRuntime();
   }, 1000);
@@ -443,10 +365,9 @@ async function main(): Promise<void> {
     if (!document.hidden) void pollCommunity(context);
   }, 700);
   window.setInterval(() => {
-    if (state.page === "overview" && !document.hidden) void refreshPreview();
+    void refreshPreview();
   }, 1000);
   void refreshMetrics();
-  void refreshPreview();
 }
 
 void main();

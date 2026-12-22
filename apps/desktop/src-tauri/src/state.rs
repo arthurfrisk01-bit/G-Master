@@ -17,6 +17,19 @@ use gm_render::{Catalog, Sample};
 
 use crate::community::Community;
 
+mod fleet;
+use fleet::Fleet;
+
+pub fn profile_path(key: &str) -> Result<PathBuf, String> {
+    if key.len() != 64 || !key.bytes().all(|ch| ch.is_ascii_hexdigit()) {
+        return Err("设备标识无效".into());
+    }
+    Ok(gm_config::default_path()
+        .ok_or("无法确定配置路径")?
+        .with_file_name("devices")
+        .join(format!("{key}.toml")))
+}
+
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 pub const RUNTIME_TASK: &str = "G-Master Desktop";
 const LOG_CAPACITY: usize = 300;
@@ -25,6 +38,8 @@ const LOG_CAPACITY: usize = 300;
 /// streaming goes through the CLI so there is exactly one push path in the
 /// product (the same one the console and `cooler runtime` use).
 pub struct Runtime {
+    pub desired: bool,
+    retry_at: Instant,
     child: Option<Child>,
     logs: Arc<Mutex<VecDeque<String>>>,
     started: Option<Instant>,
@@ -36,8 +51,10 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
+            desired: false,
+            retry_at: Instant::now(),
             child: None,
             logs: Arc::new(Mutex::new(VecDeque::new())),
             started: None,
@@ -60,6 +77,7 @@ impl Runtime {
                 if !status.success() {
                     self.last_error = Some(format!("运行时异常退出：{status}"));
                 }
+                self.retry_at = Instant::now() + std::time::Duration::from_secs(5);
                 self.child = None;
                 self.started = None;
                 false
@@ -85,6 +103,7 @@ impl Runtime {
     }
 
     pub fn stop(&mut self) {
+        self.desired = false;
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -100,16 +119,17 @@ impl Runtime {
         fps: u32,
         quality: u8,
         config: Option<&PathBuf>,
-        plugin_dir: Option<&PathBuf>,
+        target: Option<&str>,
     ) -> Result<(), String> {
-        if self.child.is_some() {
+        if self.running() {
             return Ok(());
         }
         let executable = cli_executable()?;
         let mut command = Command::new(&executable);
         command
             .arg("runtime")
-            .args(["--real", "--repeat", "100000000"])
+            .args(["--real", "--repeat"])
+            .arg(usize::MAX.to_string())
             .arg("--scene")
             .arg(scene)
             .arg("--fps")
@@ -119,8 +139,8 @@ impl Runtime {
         if let Some(path) = config {
             command.arg("--config").arg(path);
         }
-        if let Some(dir) = plugin_dir {
-            command.arg("--plugin-dir").arg(dir);
+        if let Some(target) = target {
+            command.arg("--device-path").arg(target);
         }
         command
             .stdout(Stdio::piped())
@@ -132,13 +152,12 @@ impl Runtime {
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
 
-        self.log(format!(
-            "启动: {} runtime --scene {scene} --fps {fps}",
-            executable.display()
-        ));
         let mut child = command
             .spawn()
             .map_err(|error| format!("启动运行时失败: {error}"))?;
+        // Detach previous readers and stale frame counts.
+        self.logs = Arc::new(Mutex::new(VecDeque::new()));
+        self.log(format!("运行时已启动：{scene} · {fps} fps"));
         let logs = Arc::clone(&self.logs);
         if let Some(stdout) = child.stdout.take() {
             let logs = Arc::clone(&logs);
@@ -192,9 +211,6 @@ impl Runtime {
         if let Ok(seq) = seq.trim().parse::<u64>() {
             self.frames = self.frames.max(seq);
         }
-        if self.running() && self.frames == 0 {
-            // Keep the process handle fresh: `running()` reaps exited children.
-        }
     }
 
     pub fn status(&mut self, started: Instant) -> RuntimeStatus {
@@ -213,6 +229,7 @@ impl Runtime {
             0.0
         };
         RuntimeStatus {
+            desired: self.desired,
             running,
             pid: self.child.as_ref().map(|child| child.id()),
             uptime_secs: self
@@ -224,6 +241,7 @@ impl Runtime {
             scene: self.scene.clone(),
             last_error: self.last_error.clone(),
             host_uptime_secs: elapsed.as_secs(),
+            device_stats: Default::default(),
         }
     }
 }
@@ -237,26 +255,20 @@ fn push_log(logs: &Arc<Mutex<VecDeque<String>>>, line: String) {
     }
 }
 
-/// The CLI next to the app on Windows; on a dev machine, the workspace build
-/// or `$PATH`.
+/// The packaged CLI or an explicit GMASTER_CLI. Never auto-launch a PATH fallback.
 fn cli_executable() -> Result<PathBuf, String> {
     if let Ok(explicit) = std::env::var("GMASTER_CLI") {
         return Ok(PathBuf::from(explicit));
     }
     let exe = std::env::current_exe().map_err(|error| format!("定位可执行文件失败: {error}"))?;
     let dir = exe.parent().map(PathBuf::from).unwrap_or_default();
-    for candidate in [
-        dir.join("cooler.exe"),
-        dir.join("cooler"),
-        dir.join("../cooler"),
-        dir.join("../../../target/debug/cooler"),
-        dir.join("../../../target/release/cooler"),
-    ] {
+    let name = format!("cooler{}", std::env::consts::EXE_SUFFIX);
+    for candidate in [dir.join(&name), dir.join("bin").join(&name)] {
         if candidate.is_file() {
             return Ok(candidate.canonicalize().unwrap_or(candidate));
         }
     }
-    Ok(PathBuf::from("cooler"))
+    Err("未找到配套的 cooler 运行时，请检查安装目录或设置 GMASTER_CLI".into())
 }
 
 pub struct AppState {
@@ -275,7 +287,7 @@ pub struct AppState {
     /// clones this value.
     pub sample: Arc<Mutex<Sample>>,
     pub demo: bool,
-    pub runtime: Runtime,
+    pub runtime: Fleet,
     pub started: Instant,
     pub autostart: bool,
 }
@@ -292,7 +304,7 @@ impl AppState {
             None => gm_render::DemoProvider::new().sample_at(0.0),
         };
         let sample = Arc::new(Mutex::new(seed));
-        spawn_sampler(Arc::clone(&sample), provider);
+        spawn_sampler(Arc::downgrade(&sample), provider);
         let mut state = Self {
             catalog: host.catalog.clone(),
             config: host.config().clone(),
@@ -308,7 +320,7 @@ impl AppState {
             market_platform: crate::community::platform_token(),
             sample,
             demo,
-            runtime: Runtime::new(),
+            runtime: Fleet::default(),
             started: Instant::now(),
             autostart: crate::autostart::is_enabled(),
         };
@@ -346,14 +358,19 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    pub fn save(&mut self) -> Result<PathBuf, String> {
+    pub fn save(&mut self, next: Config) -> Result<PathBuf, String> {
         let path = self
             .config_path
             .clone()
             .or_else(gm_config::default_path)
             .ok_or_else(|| "无法确定配置路径".to_string())?;
-        gm_config::save_to_with(&self.config, &path, &self.catalog)
+        gm_config::save_to_with(&next, &path, &self.catalog)
             .map_err(|error| error.to_string())?;
+        // Publish only after validation and persistence both succeed.
+        if self.runtime.desired && self.config.to_toml() != next.to_toml() {
+            self.runtime.pause_for_install();
+        }
+        self.config = next;
         self.config_path = Some(path.clone());
         Ok(path)
     }
@@ -364,7 +381,7 @@ impl AppState {
 /// Sampling can take hundreds of milliseconds when the GPU source is
 /// `nvidia-smi`; doing it on the UI thread or under the app lock is what made
 /// the workbench feel stuck.
-fn spawn_sampler(slot: Arc<Mutex<Sample>>, provider: Option<SystemProvider>) {
+fn spawn_sampler(slot: std::sync::Weak<Mutex<Sample>>, provider: Option<SystemProvider>) {
     std::thread::Builder::new()
         .name("metrics-sampler".to_string())
         .spawn(move || {
@@ -372,14 +389,18 @@ fn spawn_sampler(slot: Arc<Mutex<Sample>>, provider: Option<SystemProvider>) {
             let demo = gm_render::DemoProvider::new();
             let started = Instant::now();
             loop {
+                // AppState already seeded the first sample. Stop polling when it is gone.
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let Some(cache) = slot.upgrade() else {
+                    break;
+                };
                 let sample = match provider.as_mut() {
                     Some(provider) => provider.sample(),
                     None => demo.sample_at(started.elapsed().as_secs_f32()),
                 };
-                if let Ok(mut slot) = slot.lock() {
+                if let Ok(mut slot) = cache.lock() {
                     *slot = sample;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(1000));
+                };
             }
         })
         .ok();
@@ -389,6 +410,27 @@ fn spawn_sampler(slot: Arc<Mutex<Sample>>, provider: Option<SystemProvider>) {
 pub type Shared = Arc<Mutex<AppState>>;
 pub fn shared() -> Shared {
     Arc::new(Mutex::new(AppState::load()))
+}
+
+/// Independent of WebView timers, which Windows can suspend when hidden.
+pub fn supervise(state: &Shared) -> std::io::Result<()> {
+    lock(state).runtime.desired = true;
+    let weak = Arc::downgrade(state);
+    std::thread::Builder::new()
+        .name("runtime-supervisor".into())
+        .spawn(move || loop {
+            {
+                let Some(shared) = weak.upgrade() else { break };
+                let mut guard = lock(&shared);
+                if guard.runtime.due() {
+                    let devices = crate::commands::host_snapshot().0;
+                    let AppState { config, config_path, runtime, .. } = &mut *guard;
+                    runtime.reconcile(devices, config, config_path.as_ref());
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        })?;
+    Ok(())
 }
 
 pub fn lock(state: &Shared) -> std::sync::MutexGuard<'_, AppState> {
@@ -414,6 +456,10 @@ pub struct Settings {
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Device {
+    pub key: String,
+    pub settings: Option<Settings>,
+    #[serde(skip)]
+    pub target: String,
     pub name: String,
     pub vid: String,
     pub pid: String,
@@ -430,7 +476,17 @@ pub struct Device {
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct DeviceStats {
+    running: bool,
+    fps: f64,
+    frames: u64,
+}
+
+#[derive(serde::Serialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct RuntimeStatus {
+    pub device_stats: std::collections::BTreeMap<String, DeviceStats>,
+    pub desired: bool,
     pub running: bool,
     pub pid: Option<u32>,
     pub uptime_secs: u64,
@@ -502,5 +558,29 @@ impl Settings {
             width,
             height,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn child_exit_schedules_retry_but_manual_stop_cancels_it() {
+        let mut runtime = Runtime::new();
+        runtime.desired = true;
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .arg("--list")
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        child.wait().unwrap();
+        runtime.child = Some(child);
+        let started = Instant::now();
+        let status = runtime.status(started);
+        assert!(status.desired && !status.running);
+        assert!(runtime.retry_at > started);
+        runtime.stop();
+        assert!(!runtime.status(started).desired);
     }
 }

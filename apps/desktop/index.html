@@ -18,7 +18,6 @@
             </svg>
           </span>
           <span class="brand-name">G-Master</span>
-          <span class="brand-sub">工作台</span>
         </div>
         <div class="titlebar-status" id="titlebar-status">
           <span class="dot"></span><span id="titlebar-status-text">待机</span>
@@ -39,36 +38,23 @@
       <div class="shell">
         <aside class="sidebar">
           <nav class="nav" id="nav">
-            <button class="nav-item" data-page="overview">
+            <button class="nav-item" data-page="overview" aria-label="系统状态" title="系统状态">
               <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></svg>
-              <span>概览</span>
             </button>
-            <button class="nav-item" data-page="scenes">
-              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2.5" /><path d="M8 21h8M12 18v3" /></svg>
-              <span>场景</span>
-            </button>
-            <button class="nav-item" data-page="devices">
+            <button class="nav-item" data-page="devices" aria-label="硬件配置" title="硬件配置">
               <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
-              <span>设备</span>
             </button>
-            <button class="nav-item" data-page="community">
+            <button class="nav-item" data-page="community" aria-label="社区浏览器" title="社区浏览器">
               <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z" /><path d="M4 9h16M9 9v10" /><path d="M13 13h4M13 16h4" /></svg>
-              <span>社区</span>
             </button>
-            <button class="nav-item" data-page="settings">
+            <button class="nav-item" data-page="settings" aria-label="全局设置" title="全局设置">
               <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
-              <span>设置</span>
             </button>
           </nav>
 
-          <div class="sidebar-runtime" id="sidebar-runtime">
-            <div class="runtime-head">
-              <span class="pulse" id="runtime-pulse"></span>
-              <span id="runtime-label">运行时待机</span>
-            </div>
-            <div class="runtime-meta" id="runtime-meta">—</div>
-            <button class="ghost small" id="runtime-toggle">启动推流</button>
-          </div>
+          <button id="appearance" class="nav-item" aria-label="深色模式" title="深色模式">
+            <svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+          </button>
         </aside>
 
         <main class="view" id="view"></main>

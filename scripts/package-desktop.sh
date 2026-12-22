@@ -7,7 +7,7 @@
 # Requirements (all live under .tools/, not in the repo):
 #   - Rust with the x86_64-pc-windows-msvc target and cargo-xwin
 #   - LLVM (clang-cl, lld-link, llvm-rc) and NSIS (makensis)
-#   - pnpm + Node for the frontend build
+#   - pnpm + Node for the frontend build, Python 3 for ZIP packaging
 #
 # The script is intentionally explicit about every step: a release must be
 # reproducible from a clean checkout plus the tool cache.
@@ -120,7 +120,8 @@ if [[ "${1:-}" != "--no-installer" ]]; then
 fi
 
 say "portable archive"
-tar -C "$DIST" -czf "$DIST/G-Master-${VERSION}-windows-x64.zip" "$(basename "$STAGE")"
+python3 -m zipfile -c "$STAGE.zip" "$STAGE"
+python3 -m zipfile -t "$STAGE.zip"
 
 say "checksums"
 (cd "$DIST" && sha256sum "G-Master-${VERSION}-Setup-x64.exe" "G-Master-${VERSION}-windows-x64.zip" \

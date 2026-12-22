@@ -1,0 +1,54 @@
+.hardware header, .hw-filter, .hw-controls > :is(label, div) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.hardware header { flex-wrap: wrap; margin-bottom: 20px; }
+.hardware h1 { font-size: 24px; margin: 0 12px 0 0; overflow-wrap: anywhere; }
+.hardware h2 { font-size: 16px; margin: 0; }
+.hardware :is(input, select), .hw-panel {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.hardware :is(input, select) { padding: 8px 10px; width: 164px; font: inherit; }
+.hardware input[type=search] { margin-left: auto; }
+.hw-filter { padding: 3px; gap: 2px; background: var(--soft); border-radius: 8px; }
+.hw-filter button { padding: 6px 10px; border-radius: 6px; color: var(--muted); }
+.hw-filter button[aria-pressed=true] { background: var(--surface); color: var(--accent); }
+.hw-panel { overflow: hidden; }
+.hw-row {
+  width: 100%; display: grid; align-items: center;
+  grid-template-columns: minmax(0, 1fr) 110px minmax(190px, 32%) 56px;
+  gap: 12px; padding: 18px 22px; text-align: left;
+  overflow-wrap: anywhere; border-top: 1px solid var(--line);
+}
+.hw-row:hover { background: var(--soft); }
+.hw-row .ready { color: var(--good); }
+.hw-row .missing { color: var(--warn); }
+.hw-row span:last-child { color: var(--accent); text-align: right; }
+.hw-heading, .hw-row code, .hw-panel p { color: var(--muted); font-size: 13px; }
+.hw-heading { padding-block: 12px; border: none; }
+.hw-panel p { padding: 48px; text-align: center; }
+.hw-detail { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(330px, 1fr); gap: 20px; }
+.hardware .hw-preview { display: grid; place-items: center; padding: 20px; aspect-ratio: auto; }
+.hw-preview img { max-width: 100%; max-height: min(54vh, 480px); object-fit: contain; cursor: default; }
+.hw-controls { display: grid; gap: 18px; padding: 22px; }
+.hw-controls + .hw-controls { margin-top: 16px; }
+.hw-controls > :is(label, div) { justify-content: space-between; }
+.hw-controls span { color: var(--muted); overflow-wrap: anywhere; text-align: right; }
+#hw-device > div { display: grid; grid-template-columns: max-content minmax(0,1fr); }
+@media (max-width: 760px) {
+  .hw-detail { grid-template-columns: 1fr; }
+  .hw-row { grid-template-columns: 1fr 82px 55px; }
+  .hw-row code, .hw-heading span:nth-child(3) { display: none; }
+}
+.hardware .hw-preview { grid-template-rows: auto 1fr auto; gap: 16px; color: #d7d9ea; }
+.hw-caption { display: flex; width: 100%; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
+.hw-controls { gap: 12px; padding: 18px; }
+.hw-controls small { color: var(--muted); line-height: 1.6; }
+.hw-controls select { text-overflow: ellipsis; }
+.hw-controls output, #hw-dirty { color: var(--accent); font-size: 13px; }
+.hw-actions button { flex: 1; }
+.hw-controls input[type=range] { padding: 0; accent-color: var(--accent); }

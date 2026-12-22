@@ -121,7 +121,14 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
         // 不能再用内置型号表过滤：插件驱动的设备不在 `profiles()` 里。
         let devices = gm_host::Host::usb_candidates().map_err(|e| e.to_string())?;
         let mut claimed = Vec::new();
+        let target = flag(rest, "--device-path");
+        if has(rest, "--device-path") && target.is_none() {
+            return Err("--device-path 需要设备路径".into());
+        }
         for candidate in devices {
+            if target.as_ref().is_some_and(|path| candidate.device_path() != *path) {
+                continue;
+            }
             let descriptor = candidate.descriptor;
             // Low 置信度（含 match_any 模拟器）不参与自动挑选：登记表里
             // 明确写着这种匹配"不能当支持"。用户仍可用 probe/管理器手动指定。
@@ -140,6 +147,9 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
                  驱动插件需要匹配的 vid/pid（Medium 以上置信度）；用 cooler list 查看认领情况",
                 mgr.registry().names().join(", ")
             ));
+        }
+        if target.is_some() && claimed.len() != 1 {
+            return Err("设备路径不唯一，拒绝推流".into());
         }
         claimed.remove(0)
     };
@@ -183,6 +193,7 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
         session.state().as_str()
     );
     let panel = (caps.width as u32, caps.height as u32);
+    let fps = fps.min(caps.max_fps.max(1));
 
     // 4) 推帧。每帧走 sample → render → validate_for → adapter → 传输。
     let theme = resolve_theme(rest, config, catalog)?;
@@ -225,7 +236,7 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
             repeat.max(1)
         ),
     );
-    let interval = Duration::from_millis(1000 / fps as u64);
+    let interval = Duration::from_secs_f64(1.0 / f64::from(fps));
     let mut seq = 0u64;
     let started = Instant::now();
     let mut total_bytes = 0u64;
@@ -235,13 +246,14 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
     for i in 0..repeat.max(1) {
         let frame_started = Instant::now();
         seq += 1;
+        let mut progress = None;
         let jpeg = if let Some(data) = &fixed_frame {
             data.clone()
         } else if render_mode {
             let at = i as f32 / fps as f32;
             let sample = source.sample(at);
             if real && i % fps as usize == 0 {
-                println!(
+                progress = Some(format!(
                     "  [{}/{}] CPU {:.0}% {:.1}C  GPU {:.0}%  MEM {:.1}/{:.0} GiB  NET ↓{:.1} ↑{:.1} Mbps  UP {}",
                     i + 1,
                     repeat.max(1),
@@ -253,7 +265,7 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
                     sample.net_down_mbps,
                     sample.net_up_mbps,
                     gm_render::format_duration(sample.uptime_secs)
-                );
+                ));
             }
             let data = render_jpeg(
                 &scene_name,
@@ -275,6 +287,9 @@ pub(crate) fn cmd_runtime(rest: &[String]) -> Result<(), String> {
             .unwrap()
             .submit(&frame)
             .map_err(|e| format!("第 {i} 帧提交失败: {e}"))?;
+        if let Some(line) = progress {
+            println!("{line}");
+        }
         total_bytes += receipt.bytes as u64;
         total_packets += receipt.packets as u64;
         if render_mode {

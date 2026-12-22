@@ -196,10 +196,7 @@ pub struct InstalledResource {
 #[serde(rename_all = "camelCase")]
 pub struct InstallResult {
     pub installed: InstalledResource,
-    /// True when the new plugin will only be picked up after restarting the
-    /// current streaming runtime. Today catalog reload is hot, and driver
-    /// installs are refused while streaming, so this stays false unless a
-    /// future host loses reload support.
+    /// Whether the user needs to restart the application manually.
     pub restart_required: bool,
 }
 
@@ -299,17 +296,16 @@ impl Community {
         job_id: &str,
         plugin_root: &Path,
         confirmed_driver: bool,
-        runtime_running: bool,
+        commit: impl FnOnce(ResourceKind, &Path, &str) -> Result<(), String>,
     ) -> Result<InstallResult, String> {
         let (job, package_path) = {
-            let jobs = self
+            let mut jobs = self
                 .jobs
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
             let job = jobs
-                .get(job_id)
-                .ok_or_else(|| "下载任务不存在或已过期".to_string())?
-                .clone();
+                .get_mut(job_id)
+                .ok_or_else(|| "下载任务不存在或已过期".to_string())?;
             match job.view.status {
                 JobStatus::Ready => {}
                 JobStatus::Installed => return Err("该资源已经安装完成".to_string()),
@@ -317,6 +313,7 @@ impl Community {
                     return Err(job
                         .view
                         .error
+                        .clone()
                         .unwrap_or_else(|| "下载失败，请重试".to_string()))
                 }
                 JobStatus::Downloading | JobStatus::Verifying => {
@@ -324,28 +321,25 @@ impl Community {
                 }
                 JobStatus::Installing => return Err("该资源正在安装".to_string()),
             }
-            let package_path = job.package_path.clone();
-            (job, package_path)
-        };
-        let item = &job.item;
-        if item.kind == ResourceKind::Driver {
-            if !confirmed_driver {
+            if job.item.kind == ResourceKind::Driver && !confirmed_driver {
                 return Err(
                     "安装驱动前需要明确确认：驱动会以当前用户身份运行第三方程序".to_string()
                 );
             }
-            if runtime_running {
-                return Err("推流正在运行，请先停止推流再安装或更新驱动插件".to_string());
-            }
-        }
-        if !package_path.is_file() {
-            return Err("下载包已不在暂存区，请重新下载".to_string());
-        }
-        let bytes = fs::read(&package_path).map_err(|error| format!("读取下载包失败: {error}"))?;
-        verify_package(&bytes, item)?;
-
-        set_job_status(&self.jobs, job_id, JobStatus::Installing, None);
+            // Claim the job before releasing the mutex so two clicks cannot
+            // race through verification and replace the same driver twice.
+            job.view.status = JobStatus::Installing;
+            job.view.error = None;
+            (job.clone(), job.package_path.clone())
+        };
+        let item = &job.item;
         let result = (|| {
+            if !package_path.is_file() {
+                return Err("下载包已不在暂存区，请重新下载".to_string());
+            }
+            let bytes =
+                fs::read(&package_path).map_err(|error| format!("读取下载包失败: {error}"))?;
+            verify_package(&bytes, item)?;
             let staging_root = plugin_root.join(STAGING_DIR);
             fs::create_dir_all(&staging_root)
                 .map_err(|error| format!("无法创建暂存目录: {error}"))?;
@@ -358,7 +352,7 @@ impl Community {
                     return Err(error);
                 }
             };
-            if let Err(error) = install_staged(&staged, plugin_root, &item.id) {
+            if let Err(error) = commit(item.kind, &staged, &item.id) {
                 let _ = fs::remove_dir_all(&staged);
                 return Err(error);
             }
@@ -946,7 +940,7 @@ fn set_file_mode(_path: &Path, _executable: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn install_staged(staged: &Path, plugin_root: &Path, id: &str) -> Result<(), String> {
+pub(super) fn install_staged(staged: &Path, plugin_root: &Path, id: &str) -> Result<(), String> {
     fs::create_dir_all(plugin_root).map_err(|error| format!("无法创建插件目录：{error}"))?;
     let target = plugin_root.join(id);
     let staging_root = plugin_root.join(STAGING_DIR);
@@ -1397,7 +1391,7 @@ confidence = "low"
     }
 
     #[test]
-    fn driver_install_needs_confirmation_and_refuses_while_streaming() {
+    fn driver_install_needs_confirmation_and_commits_only_once() {
         let bytes = zip_files(&[
             ("plugin.toml", DRIVER.as_bytes()),
             ("bin/panel.py", b"#!/bin/sh\n"),
@@ -1408,13 +1402,28 @@ confidence = "low"
         let community = Community::new();
         let job_id = insert_ready_job(&community, &expected, &root, &bytes);
 
-        let error = community.install(&job_id, &root, false, false).unwrap_err();
+        let error = community
+            .install(&job_id, &root, false, |_, _, _| unreachable!())
+            .unwrap_err();
         assert!(error.contains("确认"), "{error}");
-        let error = community.install(&job_id, &root, true, true).unwrap_err();
-        assert!(error.contains("推流"), "{error}");
+        let error = community
+            .install(&job_id, &root, true, |kind, staged, _| {
+                assert_eq!(kind, ResourceKind::Driver);
+                assert!(staged.join("plugin.toml").is_file());
+                assert!(community
+                    .install(&job_id, &root, true, |_, _, _| unreachable!())
+                    .is_err());
+                Err("模拟替换失败".into())
+            })
+            .unwrap_err();
+        assert!(error.contains("替换失败"), "{error}");
         assert!(!root.join("acme.sidecar").exists());
 
-        let result = community.install(&job_id, &root, true, false).unwrap();
+        let result = community
+            .install(&job_id, &root, true, |_, dir, id| {
+                install_staged(dir, &root, id)
+            })
+            .unwrap();
         assert_eq!(result.installed.kind, ResourceKind::Driver);
         assert!(root.join("acme.sidecar/plugin.toml").is_file());
     }
@@ -1440,7 +1449,9 @@ confidence = "low"
         tampered[last] ^= 0xff;
         fs::write(&package_path, &tampered).unwrap();
 
-        let error = community.install(&job_id, &root, false, false).unwrap_err();
+        let error = community
+            .install(&job_id, &root, false, |_, _, _| unreachable!())
+            .unwrap_err();
         assert!(
             error.contains("SHA-256") || error.contains("大小"),
             "{error}"
@@ -1493,7 +1504,11 @@ confidence = "low"
                 _ => std::thread::sleep(Duration::from_millis(10)),
             }
         }
-        let result = community.install(&job.id, &root, false, false).unwrap();
+        let result = community
+            .install(&job.id, &root, false, |_, dir, id| {
+                install_staged(dir, &root, id)
+            })
+            .unwrap();
         assert_eq!(result.installed.id, "acme.synthwave");
         assert_eq!(result.installed.kind, ResourceKind::Theme);
         assert!(!result.restart_required);
@@ -1530,7 +1545,11 @@ confidence = "low"
                 _ => std::thread::sleep(Duration::from_millis(50)),
             }
         }
-        let result = community.install(&job.id, &root, true, false).unwrap();
+        let result = community
+            .install(&job.id, &root, true, |_, dir, id| {
+                install_staged(dir, &root, id)
+            })
+            .unwrap();
         assert_eq!(result.installed.id, "deepcool.spartacus");
         assert_eq!(result.installed.version, "1.1.0");
         assert!(root

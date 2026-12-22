@@ -39,8 +39,12 @@ pub fn validate_source_url(value: &str) -> Result<String, String> {
     if value.chars().any(|ch| ch.is_control() || ch.is_whitespace()) {
         return Err("来源地址不能包含空白或控制字符".to_string());
     }
-    let host = value["https://".len()..].split('/').next().unwrap_or("");
-    if host.is_empty() {
+    let authority = value["https://".len()..]
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default();
+    let host_port = authority.rsplit('@').next().unwrap_or_default();
+    if host_port.is_empty() || host_port.starts_with(':') {
         return Err("来源地址缺少主机名".to_string());
     }
     Ok(value.to_string())
@@ -102,6 +106,10 @@ mod tests {
         assert!(validate_source_url("https://github.com/a/b").is_ok());
         assert!(validate_source_url("http://github.com/a/b").is_err());
         assert!(validate_source_url("https://").is_err());
+        assert!(validate_source_url("https://?repo=example").is_err());
+        assert!(validate_source_url("https://#readme").is_err());
+        assert!(validate_source_url("https://:443/path").is_err());
+        assert!(validate_source_url("https://[::1]:443?q=1#readme").is_ok());
         assert!(validate_source_url("https://github.com/a b").is_err());
     }
 

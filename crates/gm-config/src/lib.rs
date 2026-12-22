@@ -534,16 +534,40 @@ pub fn save_to_with(config: &Config, path: &Path, catalog: &Catalog) -> Result<(
             ConfigError::new(format!("创建配置目录 {} 失败: {error}", parent.display()))
         })?;
     }
-    let temp = path.with_extension("toml.tmp");
-    fs::write(&temp, config.to_toml())
-        .map_err(|error| ConfigError::new(format!("写入 {} 失败: {error}", temp.display())))?;
-    if fs::rename(&temp, path).is_err() {
-        // Windows refuses to rename over an existing file.
-        let _ = fs::remove_file(path);
-        fs::rename(&temp, path)
-            .map_err(|error| ConfigError::new(format!("保存 {} 失败: {error}", path.display())))?;
-    }
-    Ok(())
+    use std::io::Write as _;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    // Each writer owns its staging file, even across desktop and CLI processes.
+    let (temp, mut file) = loop {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let temp = path.with_file_name(format!(".gm-{}-{n}.tmp", std::process::id()));
+        if temp == path {
+            continue;
+        }
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+        {
+            Ok(file) => break (temp, file),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(ConfigError::new(format!(
+                    "创建 {} 失败: {error}",
+                    temp.display()
+                )))
+            }
+        }
+    };
+    let written = file.write_all(config.to_toml().as_bytes());
+    drop(file);
+    // Never unlink the last good configuration if replacement fails.
+    written
+        .and_then(|()| fs::rename(&temp, path))
+        .map_err(|error| {
+            let _ = fs::remove_file(&temp);
+            ConfigError::new(format!("保存 {} 失败: {error}", path.display()))
+        })
 }
 
 /// Default config path: `GMASTER_CONFIG`, then the per-OS config directory.
@@ -855,6 +879,17 @@ mod tests {
         save_to(&config, &path).unwrap();
         let loaded = load(&path).unwrap();
         assert_eq!(loaded.config.display.scene, "dual");
+
+        let sibling = path.with_extension("toml.tmp");
+        fs::write(&sibling, "unrelated").unwrap();
+        save_to(&config, &path).unwrap();
+        assert_eq!(fs::read_to_string(&sibling).unwrap(), "unrelated");
+
+        let blocked = dir.join("blocked");
+        fs::create_dir(&blocked).unwrap();
+        assert!(save_to(&config, &blocked).is_err());
+        assert!(blocked.is_dir());
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 3);
 
         std::fs::remove_dir_all(dir).unwrap();
     }

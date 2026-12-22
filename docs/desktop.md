@@ -3,15 +3,6 @@
 G-Master 的 Windows 桌面端：面板预览、真实指标、场景切换、设备与插件诊断、运行时控制。
 技术栈与原因见 [ADR 0015](decisions/0015-tauri-desktop-and-installer.md)。
 
-![概览](images/desktop-overview.png)
-
-> 布局评审截图来自浏览器 mock 模式（数据标 `DEMO`）。下面这张是 **Linux 上真实运行**
-> 的窗口（WebKitGTK + 真实 `/proc` 指标 + `gm-render` 预览），用于验证壳与引擎的接线：
-> `apps/desktop` 在 Linux 上 `--selftest` 会依次渲染六个场景、采样指标并拉起
-> `cooler runtime` 子进程（无设备时如实报错）。
->
-> ![Linux 实跑](images/desktop-live-linux.png)
-
 ## 安装
 
 从 [GitHub Releases](https://github.com/arthurfrisk01-bit/G-Master/releases) 下载 `G-Master-<version>-Setup-x64.exe`，双击安装：
@@ -24,32 +15,63 @@ G-Master 的 Windows 桌面端：面板预览、真实指标、场景切换、�
 
 安装包之外的另一种形态是 `G-Master-<version>-windows-x64.zip`（绿色版，解压即用）。
 
-## 五个页面
+## 工作台
 
 | 页面 | 内容 |
 |---|---|
-| **概览** | 面板实时预览（`gm-render` 逐帧渲染）、CPU/GPU/内存/风扇/网络、驱动与设备计数、一键启停推流 |
-| **场景** | 六个内置场景 + 主题切换，缩略图由同一渲染引擎生成，点击即应用 |
-| **设备** | USB 枚举、驱动认领与置信度、插件目录、插件错误诊断 |
-| **社区** | 浏览 / 搜索社区主题、场景与驱动插件；查看来源、版本、兼容性、包大小与安装状态；下载、校验并安装到用户插件目录 |
-| **设置** | 场景/主题/帧率/画质/分辨率、登录自启、配置与插件目录、运行时日志、版本信息 |
+| 系统状态 | CPU、GPU、内存、性能趋势、设备匹配与推流状态 |
+| 硬件配置 | 选择设备或本地预览，切换场景与主题，调整帧率与 JPEG 画质，应用或撤销更改 |
+| 社区浏览器 | 浏览、下载、校验和安装驱动、主题与场景 |
+| 全局设置 | JPEG 画质、深色模式、登录自启、目录、运行时日志与版本信息 |
 
-![场景](images/desktop-scenes.png)
-![设备](images/desktop-devices.png)
-![设置](images/desktop-settings.png)
+启动前退出占用目标设备的厂商控制界面。启动工作台后自动尝试推流，运行时异常退出后约 5 秒重试。
+手动停止后，本次会话保持停止，直到再次点击启动。退出工作台会结束子进程。
+预览不会修改设备；点击应用后，所有推流设备使用同一套显示设置。实际帧率受设备上限和传输速度限制。
 
 ## 数据从哪来
 
 - 预览与推流共用 `gm-render` 的同一套场景与主题；
 - 指标来自 `gm-metrics`（Windows：`GetSystemTimes` / `GlobalMemoryStatusEx` / `GetIfTable2`）；
-  没有传感器时界面明确标 `DEMO`，不冒充真实数据；
+  Windows 温度来源与验证方法见下文；
 - 设备与驱动来自 `gm-host` + `gm-usb` 与 `plugins/` 下的 sidecar；
 - 社区目录来自公共市场 API（默认 `https://g-master.teacross.cc/v1/market`，可用
-  `GMASTER_MARKET_URL` 覆盖；空前禁用）。网络请求、下载、SHA-256 与包内路径/清单校验
+  `GMASTER_MARKET_URL` 覆盖；留空禁用）。网络请求、下载、SHA-256 与包内路径/清单校验
   都在 Rust 侧完成，前端只传资源标识、只接收受控的 JSON 与 `data:` 图片；
   详细契约与命令见 [marketplace.md](marketplace.md)。驱动安装前必须由用户明确确认，
   推流运行中不热替换驱动；安装主题/场景后刷新本地目录，不会自动改变正在推流的内容；
 - 推流由 `cooler runtime` 子进程执行，界面只做启动/停止与日志展示——和 CLI 是同一条路径。
+
+## Windows 独立测温
+
+默认无需启动散热器厂商软件。支持 ADL PMLog 的 AMD 显卡可直接从显卡驱动读取温度。
+CPU 测温可使用独立采集脚本或 WMI。G-Master 不会自动安装内核驱动。
+缺少温度读数时仍可推流，系统 ACPI 热区不会被当作 CPU 温度。
+
+**独立采集（Windows x64）**：安装 [PawnIO 签名版](https://pawnio.eu/)，在安装目录打开管理员 Windows PowerShell 5.1，
+运行 `powershell.exe -NoProfile -File .\docs\Start-CpuSensor.ps1`。安装时需勾选文档组件。
+首次运行下载并核验 LibreHardwareMonitor 0.9.6，缓存于 `%ProgramFiles%\G-Master-CPU-0.9.6`。
+保持该窗口运行，桌面端和插件无需管理员权限。按 Ctrl+C 停止，重新登录后需再次启动。
+采集器只共享当前会话中的温度和时间戳，超过 6 秒的样本会被丢弃。卸载应用不会移除 PawnIO 和该缓存。
+
+**已有 WMI 数据源时**，可以跳过上述步骤。
+
+1. 启动支持 WMI 的 LibreHardwareMonitor 或 OpenHardwareMonitor，启用 CPU 监测。
+   部分硬件需要管理员权限或额外驱动（如 PawnIO）。先确认监测软件本身显示 CPU 温度。
+2. 用运行 G-Master 的普通用户打开 Windows PowerShell，检查相同权限下能否读取传感器。
+   以下命令使用 LibreHardwareMonitor 命名空间，另一种提供程序请换成 `root\OpenHardwareMonitor`。
+
+   ```powershell
+   Get-CimInstance -Namespace root\LibreHardwareMonitor -ClassName Sensor -Filter "SensorType='Temperature'" |
+     Where-Object { $_.Identifier -match '^/(intelcpu|amdcpu)/' } |
+     Select-Object Name, Value, Identifier
+   ```
+
+3. 确认 Package、Tctl、Tdie 或核心温度有有效数值。若命名空间或类不存在，
+   请检查该版本是否发布 WMI 数据。仅安装驱动或监测软件界面能显示温度，均不足以确认兼容性。
+   保持提供程序运行，需要开机自动测温时也要让它随系统启动。
+4. 验证独立运行时，确保启动 G-Master 的环境未设置 `GMASTER_SENSOR_PORT_FILE`，
+   退出厂商软件及其传感器服务，再观察仪表盘温度和推流帧计数是否持续更新。
+   该变量仅用于显式指定可选的本机传感器服务端口描述文件。
 
 ## 从源码构建
 
@@ -60,6 +82,25 @@ pnpm --dir apps/desktop install
 pnpm --dir apps/desktop build
 pnpm --dir apps/desktop dev      # 浏览器预览（mock 数据，只用于评审布局）
 ```
+
+### Windows 本机验证
+
+先安装上面的前端依赖，解压 x64 版 w64devkit。在仓库根目录打开 PowerShell，
+将示例路径换成实际的工具目录。这里需要 GNU **宿主**工具链，因为构建脚本也会在本机运行。
+
+```powershell
+rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy
+$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
+./scripts/check-windows-gnu.ps1 -ToolBin C:\tools\w64devkit\bin
+```
+
+脚本构建前端，依次运行市场和桌面端测试及 Clippy，再用 `custom-protocol`
+生成内嵌前端的调试程序 `target/windows-gnu-check/debug/g-master.exe`。
+脚本在退出时恢复工具搜索路径和构建环境。切换链接工具后，建议用
+`-TargetDir target/windows-gnu-fresh` 指定一个空目录，避免复用旧的导入库和构建脚本。
+默认跳过需要访问公共市场的在线测试。
+
+### 发布安装包
 
 Windows 安装包（在 Linux 上交叉构建，工具在 `.tools/`，不入库）：
 
@@ -88,5 +129,4 @@ Windows 安装包（在 Linux 上交叉构建，工具在 `.tools/`，不入库�
 - 浏览器 mock 模式不是能力证据：它永远显示空设备列表，指标标 `DEMO`；
 - 社区浏览器在浏览器 mock 模式下显示标 `DEMO` 的演示目录，下载/安装会明确报错，
   不伪造成功；真实安装只在 Tauri 壳里发生；
-- 登录自启目前启动的是 `g-master.exe --silent`（窗口隐藏、推流由用户在界面里控制），
-  后续版本再补“静默即推流”。
+- 登录自启使用 `g-master.exe --silent`。窗口隐藏后仍持续推流，再次打开工作台可显示窗口。

@@ -29,7 +29,7 @@ where
     }
 }
 
-fn host_snapshot() -> (Vec<Device>, Vec<String>) {
+pub(crate) fn host_snapshot() -> (Vec<Device>, Vec<String>) {
     let host = gm_host::Host::load_lenient(gm_host::HostOptions::default());
     let registry = host.driver_registry(true, false);
     let drivers = registry
@@ -45,7 +45,17 @@ fn host_snapshot() -> (Vec<Device>, Vec<String>) {
                 .matches(descriptor)
                 .into_iter()
                 .max_by_key(|m| m.confidence);
+            use sha2::{Digest, Sha256};
+            let target = candidate.device_path();
+            let identity = match candidate.device.serial.as_deref().filter(|s| !s.is_empty()) {
+                Some(serial) => format!("{:04x}:{:04x}:serial:{serial}", descriptor.usb.vid, descriptor.usb.pid),
+                None => format!("port:{target}"),
+            };
+            let key = hex::encode(Sha256::digest(identity));
             devices.push(Device {
+                key,
+                target,
+                settings: None,
                 name: descriptor.model.clone(),
                 vid: format!("0x{:04x}", descriptor.usb.vid),
                 pid: format!("0x{:04x}", descriptor.usb.pid),
@@ -60,6 +70,21 @@ fn host_snapshot() -> (Vec<Device>, Vec<String>) {
                 reason: claim.as_ref().map(|m| m.reason.clone()),
             });
         }
+    }
+    // A few USB devices report the same placeholder serial for every unit.
+    let mut counts = std::collections::HashMap::new();
+    for device in &devices {
+        *counts.entry(device.key.clone()).or_insert(0usize) += 1;
+    }
+    for device in &mut devices {
+        if counts[&device.key] > 1 {
+            use sha2::{Digest, Sha256};
+            device.key = hex::encode(Sha256::digest(format!("port:{}", device.target)));
+        }
+        device.settings = crate::state::profile_path(&device.key).ok()
+            .and_then(|path| gm_config::load_with(&path, &host.catalog).ok())
+            .filter(|loaded| !loaded.missing)
+            .map(|loaded| Settings::from(&loaded.config));
     }
     (devices, drivers)
 }
@@ -228,18 +253,21 @@ pub async fn community_install(
 ) -> Result<InstallResult, String> {
     let shared = state.inner().clone();
     blocking(move || {
-        let (community_handle, root, running) = {
-            let mut guard = lock(&shared);
-            (
-                guard.community.clone(),
-                user_plugin_root(&guard)?,
-                guard.runtime.running(),
-            )
+        let (community_handle, root) = {
+            let guard = lock(&shared);
+            (guard.community.clone(), user_plugin_root(&guard)?)
         };
-        let result = community_handle.install(&job_id, &root, confirmed, running)?;
-        let mut guard = lock(&shared);
-        guard.reload_host();
-        Ok(result)
+        community_handle.install(&job_id, &root, confirmed, |kind, staged, id| {
+            // Verification and extraction finish before this short critical
+            // section. The supervisor cannot reopen the old driver mid-swap.
+            let mut guard = lock(&shared);
+            if kind == ResourceKind::Driver && (guard.runtime.desired || guard.runtime.running()) {
+                guard.runtime.pause_for_install();
+            }
+            community::install_staged(staged, &root, id)?;
+            guard.reload_host();
+            Ok(())
+        })
     })
     .await
 }
@@ -269,6 +297,7 @@ pub async fn preview(
     theme: String,
     width: u32,
     height: u32,
+    quality: u8,
 ) -> Result<Preview, String> {
     let shared = state.inner().clone();
     blocking(move || {
@@ -285,10 +314,11 @@ pub async fn preview(
             .catalog
             .render(&scene, Size::new(width, height), &sample, &palette)
             .ok_or_else(|| format!("未知场景: {scene}"))?;
-        let png = canvas.encode_png().map_err(|e| e.to_string())?;
-        let data = base64::engine::general_purpose::STANDARD.encode(png);
+        drop(guard);
+        let jpeg = canvas.encode_jpeg(quality.clamp(10, 100)).map_err(|e| e.to_string())?;
+        let data = base64::engine::general_purpose::STANDARD.encode(jpeg);
         Ok(Preview {
-            data_url: format!("data:image/png;base64,{data}"),
+            data_url: format!("data:image/jpeg;base64,{data}"),
             width,
             height,
             render_ms: started.elapsed().as_secs_f64() * 1000.0,
@@ -328,18 +358,25 @@ fn round1(value: f32) -> f32 {
 }
 
 #[tauri::command]
-pub async fn save_settings(state: State<'_, Shared>, settings: Settings) -> Result<Settings, String> {
+pub async fn save_settings(state: State<'_, Shared>, settings: Settings, device_key: Option<String>) -> Result<Settings, String> {
     let shared = state.inner().clone();
     blocking(move || {
         let mut guard = lock(&shared);
-        guard.config.display.scene = settings.scene.clone();
-        guard.config.display.theme = settings.theme.clone();
-        guard.config.display.fps = settings.fps.clamp(1, 60);
-        guard.config.display.quality = settings.quality.clamp(10, 100);
-        guard.config.display.size = settings.width.max(16);
-        guard.config.display.width = Some(settings.width.max(16));
-        guard.config.display.height = Some(settings.height.max(16));
-        guard.save()?;
+        let mut next = guard.config.clone();
+        next.display.scene = settings.scene;
+        next.display.theme = settings.theme;
+        next.display.fps = settings.fps.clamp(1, 60);
+        next.display.quality = settings.quality.clamp(10, 100);
+        next.display.size = settings.width.max(16);
+        next.display.width = Some(settings.width.max(16));
+        next.display.height = Some(settings.height.max(16));
+        if let Some(key) = device_key {
+            let path = crate::state::profile_path(&key)?;
+            gm_config::save_to_with(&next, &path, &guard.catalog).map_err(|err| err.to_string())?;
+            guard.runtime.reload(&key);
+            return Ok(Settings::from(&next));
+        }
+        guard.save(next)?;
         Ok(Settings::from(&guard.config))
     })
     .await
@@ -348,17 +385,11 @@ pub async fn save_settings(state: State<'_, Shared>, settings: Settings) -> Resu
 #[tauri::command]
 pub async fn runtime_start(
     state: State<'_, Shared>,
-    scene: String,
-    fps: u32,
-    quality: u8,
 ) -> Result<RuntimeStatus, String> {
     let shared = state.inner().clone();
     blocking(move || {
         let mut guard = lock(&shared);
-        let config_path = guard.config_path.clone();
-        guard
-            .runtime
-            .start(&scene, fps, quality, config_path.as_ref(), None)?;
+        guard.runtime.desired = true;
         let started = guard.started;
         Ok(guard.runtime.status(started))
     })

@@ -133,8 +133,7 @@ impl SystemProvider {
     /// True when this build implements a real collector.
     ///
     /// Linux reads `/proc` + `hwmon`; Windows reads `GetSystemTimes` /
-    /// `GlobalMemoryStatusEx` / `GetTickCount64` (temperatures and fans are
-    /// still unavailable there and are reported as such by `probe_sources`).
+    /// `GlobalMemoryStatusEx` / `GetTickCount64`. Optional WMI providers supply temperatures.
     pub fn supported() -> bool {
         cfg!(any(target_os = "linux", target_os = "windows"))
     }
@@ -160,6 +159,9 @@ impl SystemProvider {
             net_down_mbps: sensors.net_down_mbps,
             net_up_mbps: sensors.net_up_mbps,
             uptime_secs,
+            #[cfg(target_os = "windows")]
+            wall_secs: platform::wall_time(unix_now()),
+            #[cfg(not(target_os = "windows"))]
             wall_secs: unix_now(),
             cpu_history: self.history.cpu.iter().copied().collect(),
             gpu_history: self.history.gpu.iter().copied().collect(),
@@ -209,15 +211,18 @@ impl SystemProvider {
         };
 
         let (gpu_percent, gpu_temp_c) = self.gpu.read();
-        // Windows has no portable CPU temperature source. Instead of showing a
-        // fake 0.0 C, fall back to the GPU sensor, which is a real measurement.
-        // `probe_sources` labels the row as a substitution.
+        #[cfg(windows)]
+        let (gpu_percent, gpu_temp_c) = if gpu_temp_c > 0.0 {
+            (gpu_percent, gpu_temp_c)
+        } else {
+            self.platform.gpu_readings().unwrap_or_default()
+        };
         let cpu_temp_c = self
             .platform
             .cpu_temp()
             .map(|(celsius, _)| celsius)
             .filter(|value| *value > 0.0)
-            .unwrap_or(gpu_temp_c);
+            .unwrap_or_default();
         let fan_rpm = self.platform.fan_rpm().map(|(rpm, _)| rpm).unwrap_or(0);
 
         let sensors = Sensors {
@@ -250,24 +255,27 @@ impl SystemProvider {
                 detail: detail.unwrap_or_else(|| "不可用（未找到对应传感器）".to_string()),
             })
             .collect();
-        rows.push(SourceStatus {
+        let gpu = SourceStatus {
             name: "GPU",
             available: self.gpu.available(),
             detail: self.gpu.detail(),
-        });
-        // Mark substituted rows honestly: the value is real, the source is not
-        // the one the row name implies.
-        for row in rows.iter_mut() {
-            if row.name == "CPU 温度" && !row.available && self.gpu.available() {
-                row.available = true;
-                row.detail = "替代：GPU 温度（本机 CPU 无温度传感器）".to_string();
-            }
-        }
+        };
+        #[cfg(windows)]
+        let gpu = if !gpu.available {
+            self.platform.gpu_source().map_or(gpu, |(_, source)| SourceStatus {
+                name: "GPU",
+                available: true,
+                detail: source.into(),
+            })
+        } else {
+            gpu
+        };
+        rows.push(gpu);
         if !Self::supported() {
             rows.push(SourceStatus {
                 name: "平台",
                 available: false,
-                detail: "当前仅 Linux 实现真实采集；Windows 后端（PDH/WMI）待做".to_string(),
+                detail: "当前仅 Linux 和 Windows 实现真实采集".to_string(),
             });
         }
         rows

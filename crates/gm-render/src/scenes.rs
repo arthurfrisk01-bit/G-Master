@@ -190,7 +190,7 @@ pub(crate) fn clock(theme: &Theme) -> Box<dyn Widget> {
     let header = Row::new(vec![
         Item::fixed(Text::new("G-MASTER").scale(2).color(theme.accent)),
         Item::grow(Spacer::flexible(), 1),
-        Item::fixed(Text::new("UTC").scale(1).color(theme.text_faint)),
+        Item::fixed(Text::new("TIME").scale(1).color(theme.text_faint)),
     ])
     .align(Align::Center);
 

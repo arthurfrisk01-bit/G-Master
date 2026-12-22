@@ -15,6 +15,8 @@ export interface Settings {
 }
 
 export interface Device {
+  key: string;
+  settings: Settings | null;
   name: string;
   vid: string;
   pid: string;
@@ -30,6 +32,8 @@ export interface Device {
 }
 
 export interface RuntimeStatus {
+  deviceStats?: Record<string, { running: boolean; frames: number; fps: number }>;
+  desired: boolean;
   running: boolean;
   pid: number | null;
   uptimeSecs: number;
@@ -153,10 +157,10 @@ export function isMock(): boolean {
 export const api = {
   bootstrap: () => call<Bootstrap>("bootstrap"),
   refreshDevices: () => call<Device[]>("refresh_devices"),
-  preview: (scene: string, theme: string, width: number, height: number) =>
-    call<Preview>("preview", { scene, theme, width, height }),
+  preview: (scene: string, theme: string, width: number, height: number, quality: number) =>
+    call<Preview>("preview", { scene, theme, width, height, quality }),
   metrics: () => call<Metrics>("metrics"),
-  saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
+  saveSettings: (settings: Settings, deviceKey?: string) => call<Settings>("save_settings", { settings, deviceKey }),
   runtimeStart: (scene: string, fps: number, quality: number) =>
     call<RuntimeStatus>("runtime_start", { scene, fps, quality }),
   runtimeStop: () => call<RuntimeStatus>("runtime_stop"),
@@ -215,6 +219,26 @@ const history = (base: number, spread: number, len = 48, phase = 0) =>
     return Math.max(0, Math.min(100, value));
   });
 
+const demoProfiles = new Map<string, Settings>();
+function demoDevices(): Device[] {
+  return ["主机副屏", "水冷屏", "桌面监控屏", "USB 面板"].map((name, i) => ({
+    key: name, settings: demoProfiles.get(name) ?? null,
+    name, vid: "DE00", pid: "000" + i, manufacturer: null, product: name, serial: null,
+    bus: "1", ports: String(i + 1), speed: "High", driver: i < 3 ? "demo.display" : null,
+    confidence: null, reason: null,
+  }));
+}
+
+export function demoLoad(t: number) {
+  return {
+    cpu: 42 + 12*Math.sin(t/4) + 7*Math.cos(t/1.6) + 3*Math.sin(t*2),
+    gpu: 65 + 13*Math.sin(t/6) + 5*Math.sin(t/1.9),
+    cpuTemp: 53 + 6*Math.sin(t/5) + 2*Math.cos(t/2),
+    gpuTemp: 69 + 5*Math.sin(t/6) + 2*Math.cos(t/3),
+    memUsed: 16 + 1.4*Math.sin(t/11) + .3*Math.cos(t/2), memTotal: 32,
+  };
+}
+
 async function mock(command: string, args?: Record<string, unknown>): Promise<unknown> {
   await new Promise((resolve) => setTimeout(resolve, 8));
   switch (command) {
@@ -228,7 +252,7 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
         scenes: ["dashboard", "minimal", "clock", "compact", "dual", "pixel"],
         themes: ["dark", "midnight"],
         settings: mockState.settings,
-        devices: [],
+        devices: demoDevices(),
         drivers: [],
         pluginErrors: [],
         demoMetrics: true,
@@ -243,16 +267,12 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
       const theme = String(args?.theme ?? "dark");
       return { dataUrl: demoFrame(scene, theme), width: 480, height: 480, renderMs: 4.2 } satisfies Preview;
     }
+    case "refresh_devices": return demoDevices();
     case "metrics": {
       tick += 1;
       return {
         demo: true,
-        cpu: 22 + Math.sin(tick / 5) * 7,
-        cpuTemp: 54,
-        gpu: 11 + Math.sin(tick / 7) * 4,
-        gpuTemp: 44,
-        memUsed: 13.6,
-        memTotal: 32,
+        ...demoLoad(tick),
         fanRpm: 1089,
         netDown: 24.5 + Math.sin(tick / 3) * 9,
         netUp: 7.7,
@@ -277,6 +297,10 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
     case "runtime_logs":
       return mockState.logs;
     case "save_settings":
+      if (typeof args?.deviceKey === "string") {
+        demoProfiles.set(args.deviceKey, { ...(args.settings as Settings) });
+        return demoProfiles.get(args.deviceKey);
+      }
       mockState.settings = { ...(args?.settings as Settings) };
       return mockState.settings;
     case "set_autostart":
@@ -362,6 +386,7 @@ function status(): RuntimeStatus {
   const elapsed = mockState.running ? (Date.now() - mockState.startedAt) / 1000 : 0;
   if (mockState.running) mockState.frames = Math.floor(elapsed * 22.9);
   return {
+    desired: mockState.running,
     running: mockState.running,
     pid: mockState.running ? 4242 : null,
     uptimeSecs: Math.floor(elapsed),
@@ -448,4 +473,10 @@ function demoFrame(scene: string, theme: string): string {
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
+}
+
+export function streamLabel(status: RuntimeStatus) {
+  if (!status.desired) return "已停止";
+  if (!status.running) return "等待重连";
+  return status.frames ? "推流中" : "正在连接";
 }

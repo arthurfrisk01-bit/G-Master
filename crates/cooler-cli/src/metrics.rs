@@ -111,6 +111,15 @@ pub(crate) fn cmd_metrics(rest: &[String]) -> Result<(), String> {
     // Prime the CPU delta so a one-shot run does not report a fake 0 %.
     provider.sample();
     std::thread::sleep(Duration::from_millis(120));
+    // The Windows sensor worker starts asynchronously. Bound the wait for
+    // systems without a CPU sensor, including one-shot diagnostics.
+    #[cfg(windows)]
+    for _ in 0..15 {
+        if provider.sample().cpu_temp_c > 0.0 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     let sources = provider.probe_sources();
     let gpu_ok = sources.iter().any(|row| row.name == "GPU" && row.available);
     let fan_ok = sources
@@ -140,12 +149,17 @@ pub(crate) fn cmd_metrics(rest: &[String]) -> Result<(), String> {
         } else {
             "  --".to_string()
         };
+        let cpu_temp = if sample.cpu_temp_c > 0.0 {
+            format!("{:>4.1}C", sample.cpu_temp_c)
+        } else {
+            "   --".to_string()
+        };
         println!(
-            "  [{}/{}] CPU {:>3.0}% {:>4.1}C | GPU {} | MEM {:.1}/{:.0} GiB | FAN {} | NET ↓{:.1} ↑{:.1} Mbps | UP {}",
+            "  [{}/{}] CPU {:>3.0}% {} | GPU {} | MEM {:.1}/{:.0} GiB | FAN {} | NET ↓{:.1} ↑{:.1} Mbps | UP {}",
             round + 1,
             watch,
             sample.cpu_percent,
-            sample.cpu_temp_c,
+            cpu_temp,
             gpu,
             sample.mem_used_gib,
             sample.mem_total_gib,
