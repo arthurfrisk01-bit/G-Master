@@ -244,7 +244,7 @@ async function mock(command: string, args?: Record<string, unknown>): Promise<un
   switch (command) {
     case "bootstrap":
       return {
-        version: "1.0.1",
+        version: "1.2.0",
         configPath: "C:\\Users\\you\\AppData\\Roaming\\g-master\\config.toml",
         pluginDirs: ["C:\\Users\\you\\AppData\\Roaming\\g-master\\plugins"],
         marketUrl: "https://g-master.teacross.cc/v1/market（演示目录）",
